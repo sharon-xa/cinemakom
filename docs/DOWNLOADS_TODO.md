@@ -143,11 +143,12 @@
 
 ### Not done
 
-- [ ] **15. The phone under load: the launcher's ANR and Cinemakom at 91% CPU** *(last night's #10)*
+- [x] **15. The phone under load: the launcher's ANR and Cinemakom at 91% CPU** *(last night's #10; measured 2026-12-12, below)*
   - **Then:** the ranges were copied across mounts and joined, ~50 GB of writes after the last byte, with YouTube playing; the launcher froze and the phone ran at 48 °C.
   - **Now:** the copies and the join are gone (patch O), and the 4K run of 2026-12-11 logged no ANR and no skipped frame, but the phone was idle and CPU and temperature weren't recorded.
   - **To do:** repeat last night's case: a 4K download with YouTube (1440p) playing, the app in the background. Record `top -b -d 5 -n …` for the app's pid, `dumpsys thermalservice` (skin), and logcat (`ANR in`, `Choreographer … Skipped`). Must see: no ANR, the app's CPU low while it downloads (it only writes; the hashing is MD5 over each 1 MiB block), the phone usable.
   - **Weaker phones:** the per-block MD5 (patch P) costs CPU while downloading; measure it here, and if it shows, consider a lower-end device or a slower hash path.
+  - **Measured 2026-12-12** (OnePlus CPH2423, release APK of `82f7676`, charging): Oppenheimer 4K (28 GB, 30 GB on disk) in 4 ranges, 01:49–02:32 (~11.6 MB/s), with YouTube playing 1440p in front and the phone in use (Brave, Google). Cinemakom's CPU, every 10 s: median 35%, p95 61%, max 81% of one core (8 cores). CPU 47 °C median, 63 °C p95, 72 °C max; skin 37.9 °C median, 44.2 °C max; battery at most 33.7 °C. **No `ANR in`.** 8 `Skipped N frames` lines, all in other apps (Google search, YouTube once, Brave starting), none in Cinemakom or the launcher. At 02:05 the ranges hit WorkManager's run-time limit and resumed from their bytes in 1.5 s. The rename at the end took 0.3 s, then the check (the ranges' part MD5s) and "Downloaded · 28 GB". The per-block MD5 doesn't show here; a weaker phone is still unmeasured.
 
 - [x] **16. The stale speed during the finish** *(last night's #9, part; fixed 2026-12-12: at fraction 1 the row drops its speed and time left, DOWNLOADS.md §13.27)*
   - **Then:** the row kept its last speed and time left during the minutes-long join, while it still said downloading.
