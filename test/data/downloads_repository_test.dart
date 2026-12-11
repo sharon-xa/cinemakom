@@ -1624,6 +1624,44 @@ void main() {
       return e;
     }
 
+    test('a pause the engine has not taken yet stays a pause: the engine '
+        'running is the run it waits for, and the pause is asked again '
+        '(§13.26)', () async {
+      final e = await running(fresh());
+      e.downloader.unconfirmedPauses.add(movie.id);
+      await e.repo.pause(movie.id);
+      expect(e.downloader.paused, [movie.id]);
+      // The engine's parent job runs again (the system had stopped it)
+      e.downloader.knownStates[movie.id] = DownloaderState.queued;
+      e.downloader.send(
+        const DownloaderStatus('3119279', DownloaderState.running),
+      );
+      e.downloader.send(
+        const DownloaderProgress(
+          '3119279',
+          fraction: 0.6,
+          expectedBytes: 10000,
+        ),
+      );
+      await e.settle();
+      await e.repo.reconcile(force: true);
+      final row = (await e.store.get(movie.id))!;
+      expect((row.status, row.pausedByUser), (DownloadStatus.paused, true));
+      expect(e.downloader.paused, [movie.id, movie.id], reason: 'asked again');
+
+      // Taken: a later run is a resume (the notification's), as before
+      e.downloader.unconfirmedPauses.clear();
+      e.downloader.send(
+        const DownloaderProgress(
+          '3119279',
+          fraction: 0.7,
+          expectedBytes: 10000,
+        ),
+      );
+      await e.settle();
+      expect((await e.store.get(movie.id))!.status, DownloadStatus.running);
+    });
+
     test('critical 4: the notification\'s Resume after an in-app pause runs '
         'again; a late event from before the stop does not', () async {
       final e = await running(fresh());
@@ -3071,6 +3109,57 @@ void main() {
     }
 
     String log() => EventLog.instance.recent.map((x) => x.message).join('\n');
+
+    test('a check\'s progress is the checking row\'s, and goes with its '
+        'answer (§13.26)', () async {
+      final (e, _) = await finished();
+      final seen = <Map<String, DownloadProgress>>[];
+      final sub = e.repo.watchProgress().listen(seen.add);
+      addTearDown(sub.cancel);
+      e.checks.progress.single!(0.45);
+      await e.settle();
+      expect(seen.last[movie.id]?.fraction, 0.45);
+      e.checks.release();
+      await e.settle();
+      expect(seen.last.containsKey(movie.id), isFalse);
+      expect((await e.store.get(movie.id))!.status, DownloadStatus.complete);
+    });
+
+    test('a late "complete" from the engine never checks a finished file '
+        'again (§13.26)', () async {
+      final (e, job) = await finished(hold: false);
+      expect((await e.store.get(movie.id))!.status, DownloadStatus.complete);
+      expect(e.checks.calls, hasLength(1));
+      e.downloader.send(DownloaderStatus(job.taskId, DownloaderState.complete));
+      e.downloader.send(DownloaderProgress(job.taskId, fraction: 1));
+      await e.settle();
+      final d = (await e.store.get(movie.id))!;
+      expect(d.status, DownloadStatus.complete);
+      expect(d.checked, DownloadCheck.verified);
+      expect(e.checks.calls, hasLength(1), reason: 'no second check');
+      expect(log(), isNot(contains('complete -> checking')));
+    });
+
+    test('the part MD5s made while downloading go to the check, and are '
+        'dropped after it (patch P, §13.25)', () async {
+      final e = served();
+      addTearDown(() => drop(e));
+      e.checks.hold = true;
+      await e.start();
+      await e.repo.download(movie, source: await e.source('720p'));
+      final job = e.downloader.enqueued.single;
+      const parts = KnownParts(1 << 30, 1000, {0: 'abc'});
+      e.downloader.parts[movie.id] = parts;
+      await e.downloader.finish(job);
+      await e.settle();
+      expect(e.checks.calls.single.known, same(parts));
+      expect(e.downloader.forgottenParts, isEmpty);
+
+      e.checks.release();
+      await e.settle();
+      expect((await e.store.get(movie.id))!.status, DownloadStatus.complete);
+      expect(e.downloader.forgottenParts, [movie.id]);
+    });
 
     test('a finished file is "Checking" with what the probe saw, then '
         'complete and verified', () async {

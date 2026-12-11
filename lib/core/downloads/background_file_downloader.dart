@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui' show PluginUtilities;
 
 import 'package:background_downloader/background_downloader.dart';
@@ -15,6 +16,7 @@ import '../network/api_client.dart';
 import '../network/cdn.dart';
 import '../platform/platform_info.dart';
 import 'downloader.dart';
+import 'file_check.dart';
 import 'kept_resume_store.dart';
 
 /// [Downloader] on background_downloader: WorkManager / UIDT on Android,
@@ -83,6 +85,12 @@ class BackgroundFileDownloader implements Downloader {
   /// Tasks [pause] has asked to pause, until the engine says they have:
   /// completed by their `paused` (or a final state).
   final _pausing = <String, Completer<void>>{};
+
+  /// Pauses the engine hasn't said it took yet ([pauseUnconfirmed]).
+  final _unconfirmedPauses = <String>{};
+
+  @override
+  bool pauseUnconfirmed(String taskId) => _unconfirmedPauses.contains(taskId);
 
   /// How long [pause] waits for the engine's `paused`: longer than a
   /// download in ranges waits for its chunks (10 s, patch L).
@@ -255,6 +263,7 @@ class BackgroundFileDownloader implements Downloader {
       case TaskStatusUpdate(:final status, :final exception):
         if (status == TaskStatus.paused || status.isFinalState) {
           _pausing.remove(id)?.complete();
+          _unconfirmedPauses.remove(id);
         }
         // The engine has just cleared this task's resume data. A failure
         // keeps it for Retry; a finished or cancelled task needs none.
@@ -465,6 +474,7 @@ class BackgroundFileDownloader implements Downloader {
 
   @override
   Future<bool> enqueue(DownloadJob job) async {
+    _unconfirmedPauses.remove(job.taskId);
     // A task with this ID may linger from an earlier attempt.
     _stopping.remove(job.taskId);
     await _fd.database.deleteRecordWithId(job.taskId);
@@ -513,6 +523,7 @@ class BackgroundFileDownloader implements Downloader {
     try {
       await paused.future.timeout(_pauseWait);
     } on TimeoutException {
+      _unconfirmedPauses.add(taskId);
       logEvent(
         'downloads',
         '$taskId: no paused from the engine after ${_pauseWait.inSeconds} s',
@@ -533,6 +544,7 @@ class BackgroundFileDownloader implements Downloader {
     String url, {
     DownloadTaskNotice? notice,
   }) async {
+    _unconfirmedPauses.remove(taskId);
     final restored = await _restoreKept(taskId);
     final task = await _known(taskId);
     if (task == null || !restored) return false;
@@ -558,6 +570,7 @@ class BackgroundFileDownloader implements Downloader {
   /// has no isolate to delete it), protected by the kept data.
   @override
   Future<void> stop(String taskId) async {
+    _unconfirmedPauses.remove(taskId);
     await _keeping[taskId];
     final saved = await _storage.retrieveResumeData(taskId);
     if (saved != null) {
@@ -623,6 +636,7 @@ class BackgroundFileDownloader implements Downloader {
   @override
   Future<void> cancel(String taskId) async {
     _stopping.remove(taskId);
+    _unconfirmedPauses.remove(taskId);
     final known = await _known(taskId);
     if (known != null) unawaited(_verdict(known, null));
     await _kept.remove(taskId);
@@ -677,6 +691,42 @@ class BackgroundFileDownloader implements Downloader {
 
   @override
   int get tempFilesPerDownload => _chunks;
+
+  /// The engine's merged part MD5s of [taskId] (patch P): `md5/<task>.parts`
+  /// in the partial folder.
+  File? _knownPartsFile(String taskId) {
+    final dir = _partialDir;
+    if (dir == null) return null;
+    return File(p.join(dir, 'md5', '${tempFilenameFor(taskId)}.parts'));
+  }
+
+  @override
+  Future<KnownParts?> knownParts(String taskId) async {
+    final file = _knownPartsFile(taskId);
+    if (file == null) return null;
+    try {
+      return KnownParts.parse(await file.readAsString());
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> forgetKnownParts(String taskId) async {
+    final file = _knownPartsFile(taskId);
+    if (file == null) return;
+    try {
+      await file.delete();
+    } on FileSystemException {
+      // Not there.
+    }
+    try {
+      // Its folder, when no other download's parts are in it
+      await file.parent.delete();
+    } on FileSystemException {
+      // Not empty, or gone.
+    }
+  }
 
   @override
   Future<void> sync() => _fd.resumeFromBackground();

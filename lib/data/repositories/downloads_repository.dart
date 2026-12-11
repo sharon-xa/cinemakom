@@ -521,6 +521,12 @@ class DownloadsRepository {
   /// The app paused [id] moments ago: the engine may still be stopping.
   bool _stopping(String id) => _within(_userPausedAt, id, userPauseGrace);
 
+  /// [d] was paused by the user and the engine hasn't said it took the pause.
+  bool _pauseNotTaken(Download d) =>
+      d.status == DownloadStatus.paused &&
+      d.pausedByUser &&
+      _downloader.pauseUnconfirmed(d.videoId);
+
   /// Cancels [id] in the engine, remembering it was the app's own cancel so
   /// its `canceled` event doesn't delete the row (rule 1 still removes the
   /// engine's task, resume data and record).
@@ -1021,6 +1027,15 @@ class DownloadsRepository {
       // a reconcile marked it interrupted, is downloading again.
       final engineActive =
           state == DownloaderState.running || state == DownloaderState.queued;
+      if (engineActive && _pauseNotTaken(row)) {
+        // Paused by the user, but the engine hasn't taken it (§13.26: a
+        // download in ranges whose run the system had stopped pauses only
+        // when it runs again). Before, this turned the row back to queued:
+        // Pause was refused. Ask again; the row stays paused.
+        _log('${row.videoId} reconcile: the pause not taken yet, asking again');
+        unawaited(_downloader.pause(row.videoId));
+        continue;
+      }
       if (engineActive &&
           (row.status == DownloadStatus.failed ||
               row.status == DownloadStatus.paused) &&
@@ -2192,6 +2207,9 @@ class DownloadsRepository {
       return false;
     }
     if (_stopping(d.videoId)) return false;
+    // The user's pause hasn't reached the engine yet (§13.26): what it runs
+    // now is the run the pause is waiting for, not a resume
+    if (_pauseNotTaken(d)) return false;
     // Waiting for connection: any sign of life counts.
     if (d.isWaitingForConnection) return true;
     return done == null || done > d.downloadedBytes;
@@ -2200,10 +2218,15 @@ class DownloadsRepository {
   Future<void> _onEvent(DownloaderEvent event) async {
     final d = await _store.get(event.taskId);
     if (d == null) return;
-    // The engine is done with a file being checked: a late event (a second
-    // `complete`, progress, the `canceled` of a task the app cleared) has
-    // nothing to change. The check's own answer decides ([_afterCheck]).
-    if (d.status == DownloadStatus.checking) return;
+    // The engine is done with a file being checked or finished: a late event
+    // (a second `complete`, progress, the `canceled` of a task the app
+    // cleared) has nothing to change. The check's own answer decides
+    // ([_afterCheck]); a finished file stays finished (§13.26: a late
+    // `complete` at a start checked a verified 15 GB film again).
+    if (d.status == DownloadStatus.checking ||
+        d.status == DownloadStatus.complete) {
+      return;
+    }
     switch (event) {
       case DownloaderProgress():
         // Each run that isn't a resume (the engine's own retries) reports
@@ -2418,11 +2441,21 @@ class DownloadsRepository {
       updatedAt: _clock(),
     );
     await _store.put(checking);
+    // The part MD5s made while it downloaded (Android in ranges, patch P,
+    // §13.25): only the parts not in them are read
+    final known = await _downloader.knownParts(d.videoId);
     final check = _startCheck(
       videoPath,
       size: d.totalBytes,
       etag: d.etag,
       md5b64: d.md5Checksum,
+      known: known,
+      // "Checking · 45%" (§13.26): a long read never looks stuck
+      onProgress: (f) {
+        if (!_disposed && _checks[d.videoId] != null) {
+          _setProgress(d.videoId, DownloadProgress(fraction: f));
+        }
+      },
     );
     _checks[d.videoId] = check;
     unawaited(
@@ -2444,6 +2477,8 @@ class DownloadsRepository {
   ) async {
     if (!identical(_checks[videoId], check)) return;
     _checks.remove(videoId);
+    _setProgress(videoId, null);
+    await _downloader.forgetKnownParts(videoId);
     final d = await _store.get(videoId);
     if (d == null || d.status != DownloadStatus.checking) return;
     final now = _clock();
@@ -2481,12 +2516,16 @@ class DownloadsRepository {
     final checked = r.outcome == FileCheckOutcome.verified
         ? DownloadCheck.verified
         : DownloadCheck.unverifiable;
-    final mbps = r.took.inMilliseconds > 0 && size != null
-        ? ' ${(size / 1e3 / r.took.inMilliseconds).toStringAsFixed(0)} MB/s'
+    // Of what was read: with part MD5s made while downloading, often
+    // nothing (patch P)
+    final read = r.read ?? size;
+    final mbps = r.took.inMilliseconds > 0 && read != null && read > 0
+        ? ' ${(read / 1e3 / r.took.inMilliseconds).toStringAsFixed(0)} MB/s'
         : '';
+    final readNote = r.read == null ? '' : ', read ${r.read}';
     _log(
       '$videoId checking -> complete bytes=${size ?? "?"} '
-      '${checked.name} (${r.how}, ${r.took.inMilliseconds} ms$mbps)',
+      '${checked.name} (${r.how}$readNote, ${r.took.inMilliseconds} ms$mbps)',
     );
     final done = d.copyWith(
       status: DownloadStatus.complete,

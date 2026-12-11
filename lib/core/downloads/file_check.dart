@@ -23,7 +23,12 @@ enum FileCheckOutcome {
 }
 
 class FileCheckResult {
-  const FileCheckResult(this.outcome, this.how, {this.took = Duration.zero});
+  const FileCheckResult(
+    this.outcome,
+    this.how, {
+    this.took = Duration.zero,
+    this.read,
+  });
 
   final FileCheckOutcome outcome;
 
@@ -32,6 +37,10 @@ class FileCheckResult {
   final String how;
   final Duration took;
 
+  /// The bytes read from the file, when not all of it (part MD5s made while
+  /// downloading, patch P): the log's speed is of what was read.
+  final int? read;
+
   @override
   String toString() => '${outcome.name} ($how, ${took.inMilliseconds} ms)';
 }
@@ -39,6 +48,40 @@ class FileCheckResult {
 /// The two part sizes the CDN's multipart uploads use (API.md §3): every
 /// multipart ETag seen fits exactly one of them.
 const cdnPartSizes = [32 << 20, 1 << 30];
+
+/// Part MD5s made while the file downloaded (Android in ranges, patch P,
+/// docs/DOWNLOADS.md §13.25): each range hashed the parts it holds as it
+/// wrote them, so the check reads only the parts that aren't here.
+class KnownParts {
+  const KnownParts(this.partSize, this.fileSize, this.md5);
+
+  final int partSize;
+  final int fileSize;
+
+  /// Lowercase hex MD5s by part index.
+  final Map<int, String> md5;
+
+  /// From the engine's file: `<part size> <file size>`, then
+  /// `<index> <hex>` a line. Null when it isn't that.
+  static KnownParts? parse(String text) {
+    final lines = const LineSplitter().convert(text.trim());
+    if (lines.isEmpty) return null;
+    final head = lines.first.trim().split(' ');
+    final partSize = head.isNotEmpty ? int.tryParse(head[0]) : null;
+    final fileSize = head.length > 1 ? int.tryParse(head[1]) : null;
+    if (partSize == null || partSize <= 0 || fileSize == null) return null;
+    final md5 = <int, String>{};
+    for (final line in lines.skip(1)) {
+      final bits = line.trim().split(' ');
+      if (bits.length != 2) continue;
+      final k = int.tryParse(bits[0]);
+      final hex = bits[1].toLowerCase();
+      if (k == null || k < 0 || !_plain.hasMatch(hex)) continue;
+      md5[k] = hex;
+    }
+    return KnownParts(partSize, fileSize, md5);
+  }
+}
 
 final _plain = RegExp(r'^[0-9a-f]{32}$');
 final _multipart = RegExp(r'^([0-9a-f]{32})-(\d+)$');
@@ -129,12 +172,13 @@ Future<FileCheckResult> checkFileNow(
   required String? etag,
   String? md5b64,
   List<int> partSizes = cdnPartSizes,
+  KnownParts? known,
   void Function(double fraction)? onProgress,
   bool Function()? stopped,
 }) async {
   final watch = Stopwatch()..start();
-  FileCheckResult done(FileCheckOutcome o, String how) =>
-      FileCheckResult(o, how, took: watch.elapsed);
+  FileCheckResult done(FileCheckOutcome o, String how, {int? read}) =>
+      FileCheckResult(o, how, took: watch.elapsed, read: read);
 
   final file = File(path);
   final int length;
@@ -144,7 +188,16 @@ Future<FileCheckResult> checkFileNow(
     return done(FileCheckOutcome.damaged, 'no file');
   }
   final sizeWrong = size != null && length != size;
-  final plan = _plan(length, etag, md5b64, partSizes);
+  var plan = _plan(length, etag, md5b64, partSizes);
+  // With part MD5s made while downloading, the multipart ETag is checked
+  // rather than md5chksum (both hold, API.md §3): its known parts aren't
+  // read again
+  if (known != null && known.fileSize == length && known.md5.isNotEmpty) {
+    final parts = _plan(length, etag, null, [known.partSize]);
+    if (parts is _Parts) plan = parts;
+  } else {
+    known = null;
+  }
   // With nothing else to check against, the size decides. With a checksum,
   // the checksum does: a match is the server's file byte for byte, so a
   // size field that disagrees is the field's mistake, and a good file is
@@ -161,11 +214,20 @@ Future<FileCheckResult> checkFileNow(
   String noted(String how) =>
       sizeWrong ? '$how; the size field said $size, not $length' : how;
 
-  final partSize = plan is _Parts ? plan.partSize : null;
-  final partDigests = BytesBuilder(copy: false);
-  var digest = _DigestSink();
-  var sink = md5.startChunkedConversion(digest);
-  var inPart = 0;
+  if (plan is _Parts) {
+    return _checkParts(
+      file,
+      length,
+      plan,
+      known?.partSize == plan.partSize ? known!.md5 : const {},
+      onProgress,
+      stopped,
+      (o, how, {read}) => done(o, noted(how), read: read),
+    );
+  }
+
+  final digest = _DigestSink();
+  final sink = md5.startChunkedConversion(digest);
   final raf = await file.open();
   try {
     final buffer = Uint8List(4 << 20);
@@ -177,23 +239,7 @@ Future<FileCheckResult> checkFileNow(
       }
       final n = await raf.readInto(buffer);
       if (n == 0) break;
-      var at = 0;
-      while (at < n) {
-        var take = n - at;
-        if (partSize != null && inPart + take > partSize) {
-          take = partSize - inPart;
-        }
-        sink.add(Uint8List.sublistView(buffer, at, at + take));
-        at += take;
-        inPart += take;
-        if (partSize != null && inPart == partSize) {
-          sink.close();
-          partDigests.add(digest.value!.bytes);
-          digest = _DigestSink();
-          sink = md5.startChunkedConversion(digest);
-          inPart = 0;
-        }
-      }
+      sink.add(Uint8List.sublistView(buffer, 0, n));
       read += n;
       if (onProgress != null && length > 0 && read - reported >= 64 << 20) {
         reported = read;
@@ -209,26 +255,100 @@ Future<FileCheckResult> checkFileNow(
     await raf.close();
   }
 
-  switch (plan) {
-    case _Whole(:final hex, :final how):
-      sink.close();
-      final sum = digest.value.toString();
-      return done(
-        sum == hex ? FileCheckOutcome.verified : FileCheckOutcome.damaged,
-        noted(how),
-      );
-    case _Parts(:final etag, :final how):
-      if (inPart > 0 || length == 0) {
-        sink.close();
-        partDigests.add(digest.value!.bytes);
-      }
-      final all = partDigests.takeBytes();
-      final sum = '${md5.convert(all)}-${all.length ~/ 16}';
-      return done(
-        sum == etag ? FileCheckOutcome.verified : FileCheckOutcome.damaged,
-        noted(how),
-      );
+  final whole = plan as _Whole;
+  sink.close();
+  final sum = digest.value.toString();
+  return done(
+    sum == whole.hex ? FileCheckOutcome.verified : FileCheckOutcome.damaged,
+    noted(whole.how),
+  );
+}
+
+/// The multipart ETag of [plan] against [file] of [length] bytes: each
+/// part's MD5 from [known] (made while downloading), else read from the
+/// file. [onProgress] gets the fraction of the bytes to read; [stopped]
+/// ends it between two reads, as in [checkFileNow].
+Future<FileCheckResult> _checkParts(
+  File file,
+  int length,
+  _Parts plan,
+  Map<int, String> known,
+  void Function(double fraction)? onProgress,
+  bool Function()? stopped,
+  FileCheckResult Function(FileCheckOutcome, String, {int? read}) done,
+) async {
+  final partSize = plan.partSize;
+  final count = length == 0 ? 1 : (length + partSize - 1) ~/ partSize;
+  int sizeOf(int k) => k == count - 1 ? length - k * partSize : partSize;
+  var toRead = 0;
+  var hashed = 0;
+  for (var k = 0; k < count; k++) {
+    if (known.containsKey(k)) {
+      hashed++;
+    } else {
+      toRead += sizeOf(k);
+    }
   }
+  final how = hashed == 0
+      ? plan.how
+      : '${plan.how}, $hashed hashed while downloading';
+  final digests = BytesBuilder(copy: false);
+  final raf = toRead > 0 ? await file.open() : null;
+  try {
+    final buffer = Uint8List(4 << 20);
+    var read = 0;
+    var reported = 0;
+    for (var k = 0; k < count; k++) {
+      final hex = known[k];
+      if (hex != null) {
+        digests.add([
+          for (var i = 0; i < 32; i += 2)
+            int.parse(hex.substring(i, i + 2), radix: 16),
+        ]);
+        continue;
+      }
+      final digest = _DigestSink();
+      final sink = md5.startChunkedConversion(digest);
+      await raf!.setPosition(k * partSize);
+      var left = sizeOf(k);
+      while (left > 0) {
+        if (stopped?.call() ?? false) {
+          return done(FileCheckOutcome.unverifiable, 'canceled');
+        }
+        final n = await raf.readInto(
+          buffer,
+          0,
+          left < buffer.length ? left : buffer.length,
+        );
+        if (n == 0) {
+          return done(
+            FileCheckOutcome.damaged,
+            'read ${read + sizeOf(k) - left} of $toRead',
+          );
+        }
+        sink.add(Uint8List.sublistView(buffer, 0, n));
+        left -= n;
+        read += n;
+        if (onProgress != null && read - reported >= 64 << 20) {
+          reported = read;
+          onProgress(read / toRead);
+        }
+      }
+      sink.close();
+      digests.add(digest.value!.bytes);
+    }
+  } on FileSystemException catch (e) {
+    return done(FileCheckOutcome.damaged, 'unreadable: ${e.osError?.message}');
+  } finally {
+    await raf?.close();
+  }
+  final all = digests.takeBytes();
+  final sum = '${md5.convert(all)}-${all.length ~/ 16}';
+  return done(
+    sum == plan.etag ? FileCheckOutcome.verified : FileCheckOutcome.damaged,
+    how,
+    read: hashed == 0 ? null : toRead,
+  );
 }
 
 /// A check running on its own isolate.
@@ -257,6 +377,7 @@ class FileCheck {
     required int? size,
     required String? etag,
     String? md5b64,
+    KnownParts? known,
     void Function(double fraction)? onProgress,
   }) {
     final out = Completer<FileCheckResult>();
@@ -287,7 +408,7 @@ class FileCheck {
       } else if (message is double) {
         onProgress?.call(message);
       } else if (message is List &&
-          message.length == 3 &&
+          message.length == 4 &&
           message[0] is int &&
           !out.isCompleted) {
         out.complete(
@@ -295,6 +416,7 @@ class FileCheck {
             FileCheckOutcome.values[message[0] as int],
             message[1] as String,
             took: Duration(microseconds: message[2] as int),
+            read: message[3] as int?,
           ),
         );
       }
@@ -302,7 +424,14 @@ class FileCheck {
     unawaited(
       Isolate.spawn(
         _run,
-        (port.sendPort, path, size, etag, md5b64),
+        (
+          port.sendPort,
+          path,
+          size,
+          etag,
+          md5b64,
+          known == null ? null : (known.partSize, known.fileSize, known.md5),
+        ),
         onExit: port.sendPort,
         onError: port.sendPort,
         errorsAreFatal: true,
@@ -338,8 +467,11 @@ class FileCheck {
   }
 }
 
-Future<void> _run((SendPort, String, int?, String?, String?) args) async {
-  final (port, path, size, etag, md5b64) = args;
+Future<void> _run(
+  (SendPort, String, int?, String?, String?, (int, int, Map<int, String>)?)
+  args,
+) async {
+  final (port, path, size, etag, md5b64, parts) = args;
   final control = ReceivePort();
   var stop = false;
   control.listen((_) => stop = true);
@@ -350,10 +482,13 @@ Future<void> _run((SendPort, String, int?, String?, String?) args) async {
       size: size,
       etag: etag,
       md5b64: md5b64,
+      known: parts == null ? null : KnownParts(parts.$1, parts.$2, parts.$3),
       onProgress: port.send,
       stopped: () => stop,
     );
-    if (!stop) port.send([r.outcome.index, r.how, r.took.inMicroseconds]);
+    if (!stop) {
+      port.send([r.outcome.index, r.how, r.took.inMicroseconds, r.read]);
+    }
   } finally {
     control.close();
   }
@@ -365,5 +500,6 @@ typedef StartFileCheck = FileCheck Function(
   required int? size,
   required String? etag,
   String? md5b64,
+  KnownParts? known,
   void Function(double fraction)? onProgress,
 });

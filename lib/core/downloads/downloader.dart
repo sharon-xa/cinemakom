@@ -3,6 +3,8 @@
 /// that imports background_downloader.
 library;
 
+import 'file_check.dart';
+
 /// Where a file goes: a base directory as background_downloader names it
 /// (`root` for an absolute [directory]), a folder in it, and a file name.
 class FileSpot {
@@ -217,6 +219,12 @@ abstract interface class Downloader {
 
   Future<bool> pause(String taskId);
 
+  /// Whether [taskId]'s last [pause] is still waiting for the engine to say
+  /// paused (docs/DOWNLOADS.md §13.26): a download in ranges whose run the
+  /// system had stopped pauses only when its run starts again. Until then
+  /// the engine running it isn't a resume.
+  bool pauseUnconfirmed(String taskId);
+
   /// Continues [taskId] from its partial file with [url] (a fresh signed
   /// URL), showing [notice] in its notification (the per-task texts are
   /// lost when the app restarts). `false` when there's nothing to continue
@@ -284,6 +292,14 @@ abstract interface class Downloader {
   /// with" list, or the app the user chose as "Always"). Returns whether an
   /// app was opened.
   Future<bool> openWith(String filePath);
+
+  /// The part MD5s the engine made while downloading [taskId] in ranges
+  /// (Android, patch P, docs/DOWNLOADS.md §13.25), or null: the check reads
+  /// only the parts that aren't in them.
+  Future<KnownParts?> knownParts(String taskId);
+
+  /// Drops [taskId]'s part MD5s, once its check has used them.
+  Future<void> forgetKnownParts(String taskId);
 
   /// Android: moves the image at [filePath] into the gallery, in
   /// Pictures/Cinemakom (a title's poster, DESIGN.md §8 Details). Returns

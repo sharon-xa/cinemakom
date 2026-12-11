@@ -232,7 +232,10 @@ class _ActiveRow extends ConsumerWidget {
         // Its saved bytes can't be used: say so before Start over
         if (retry == RetryKind.startOver) l10n.downloadCantContinue else ?sizes,
       ]),
-      DownloadStatus.checking => l10n.downloadChecking,
+      DownloadStatus.checking =>
+        progress == null
+            ? l10n.downloadChecking
+            : context.joinMeta(checkingParts(l10n, progress)),
       DownloadStatus.complete => '',
     };
     final pace = d.status == DownloadStatus.running

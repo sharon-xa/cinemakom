@@ -587,7 +587,10 @@ String downloadStateLabel(
           : l10n.downloadPaused,
     DownloadStatus.failed => problemText(l10n, d!.problem),
     DownloadStatus.queued => l10n.downloadQueued,
-    DownloadStatus.checking => l10n.downloadChecking,
+    DownloadStatus.checking =>
+      progress == null
+          ? l10n.downloadChecking
+          : context.joinMeta(checkingParts(l10n, progress)),
     DownloadStatus.running =>
       progress == null && d!.downloadedBytes == 0
           ? l10n.downloadingStatus

@@ -37,6 +37,9 @@ class DownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) {
     private var taskRangeStartByte = 0L // Start of the Task's download range
     private var eTag: String? = null
 
+    /** Cinemakom (patch O): the shared file this range writes into, or null */
+    private val inPlace: InPlaceTarget? by lazy { InPlaceTarget.of(task, context.appContext) }
+
     private fun shouldSkipExistingFile(): Boolean {
         val skipThreshold = prefs.getInt(BDPlugin.keyConfigSkipExistingFiles, -1)
         if (skipThreshold != -1 && task.filename != "?") {
@@ -206,7 +209,32 @@ class DownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) {
             } else {
                 null
             }
-            val outputStream: java.io.OutputStream = if (tempFile != null) {
+            val inPlaceTarget = inPlace
+            val outputStream: java.io.OutputStream = if (tempFile != null && inPlaceTarget != null) {
+                // Cinemakom (patch O, docs/DOWNLOADS.md §13.24): a range writes
+                // into the download's one file at its own offset; its partial
+                // file is a marker of the bytes written ([InPlaceTarget])
+                InPlaceOutputStream(
+                    target = inPlaceTarget.file,
+                    offset = inPlaceTarget.from + startByte,
+                    marker = tempFile,
+                    markerBase = startByte,
+                    fresh = !isResume,
+                    // Cinemakom (patch P, §13.25): its parts' MD5s as it goes
+                    hasher = if (inPlaceTarget.partSize > 0) PartHasher(
+                        target = inPlaceTarget.file,
+                        partSize = inPlaceTarget.partSize,
+                        fileSize = inPlaceTarget.fileSize,
+                        rangeFrom = inPlaceTarget.from,
+                        rangeTo = inPlaceTarget.to,
+                        partsFile = File(
+                            InPlaceTarget.partsDir(tempFile.parentFile!!, inPlaceTarget.parentTaskId),
+                            tempFilenameFor(task.taskId)
+                        ),
+                        cacheKey = task.taskId
+                    ) else null
+                )
+            } else if (tempFile != null) {
                 FileOutputStream(tempFile, isResume)
             } else {
                 // no tempFile, because we have a Uri
@@ -291,6 +319,14 @@ class DownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) {
                     if (tempFile == null) {
                         Log.i(
                             TAG, "Successfully downloaded taskId ${task.taskId} to URI $destUri"
+                        )
+                    } else if (inPlaceTarget != null) {
+                        // Cinemakom (patch O): the bytes are in place already.
+                        // The marker stays, whole, until the download's rename
+                        // (a run killed before it finds this range done)
+                        Log.i(
+                            TAG,
+                            "Successfully downloaded taskId ${task.taskId} in place in ${inPlaceTarget.file.name}"
                         )
                     } else {
                         // move file from its temp location to the destination

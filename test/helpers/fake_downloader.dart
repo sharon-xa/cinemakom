@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cinemakom/core/downloads/downloader.dart';
+import 'package:cinemakom/core/downloads/file_check.dart';
 import 'package:path/path.dart' as p;
 
 /// A [Downloader] that records what it's asked and lets tests send the
@@ -213,6 +214,27 @@ class FakeDownloader implements Downloader {
 
   /// The images [moveToGallery] was given.
   final gallery = <String>[];
+
+  /// Task IDs whose pause the engine hasn't confirmed (§13.26).
+  final unconfirmedPauses = <String>{};
+
+  @override
+  bool pauseUnconfirmed(String taskId) => unconfirmedPauses.contains(taskId);
+
+  /// Part MD5s by task ID, as the engine would have made them (patch P).
+  final parts = <String, KnownParts>{};
+
+  /// Task IDs whose part MD5s were dropped.
+  final forgottenParts = <String>[];
+
+  @override
+  Future<KnownParts?> knownParts(String taskId) async => parts[taskId];
+
+  @override
+  Future<void> forgetKnownParts(String taskId) async {
+    parts.remove(taskId);
+    forgottenParts.add(taskId);
+  }
 
   @override
   Future<String?> moveToGallery(

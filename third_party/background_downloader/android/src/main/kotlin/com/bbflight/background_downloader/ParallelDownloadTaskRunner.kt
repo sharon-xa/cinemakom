@@ -118,6 +118,24 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
                                     chunkTaskIds = it.map { chunk -> chunk.task.taskId }.toSet()
                                 }
                             }
+                            // Cinemakom (patch O, §13.24): a start from 0 writes a
+                            // new shared file: one left by an earlier attempt (a
+                            // file changed on the server, a start over) would keep
+                            // its old length
+                            createdChunks.firstOrNull()?.let { first ->
+                                val name = inPlaceFileOf(first)
+                                if (name.isNotEmpty()) {
+                                    withContext(Dispatchers.IO) {
+                                        val dir = File(first.task.filePath(context.appContext)).parentFile
+                                        File(dir, name).delete()
+                                        // and the part MD5s of an earlier attempt (patch P)
+                                        for (temp in InPlaceTarget.markerDirs(context.appContext)) {
+                                            InPlaceTarget.partsDir(temp, task.taskId).deleteRecursively()
+                                            InPlaceTarget.partsFile(temp, task.taskId).delete()
+                                        }
+                                    }
+                                }
+                            }
                             // Cinemakom (patch N, docs/DOWNLOADS.md §13.22): the chunk
                             // list is the parent's resume data from the start, as on
                             // desktop (patch F), so the next start finds the chunks of
@@ -185,6 +203,15 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
                             parallelDownloadContentLength = decoded.fold(0L) { acc, chunk ->
                                 acc + chunk.toByte - chunk.fromByte + 1
                             }
+                        }
+                        // Cinemakom (patch O, §13.24): every range done, the run
+                        // stopped while finishing (the system stops it when the
+                        // app leaves the screen): no chunk runs to say so, so it
+                        // finishes now (desktop does too). Before, it waited
+                        // forever at 100%
+                        if (decoded.all { it.status == TaskStatus.complete }) {
+                            Log.i(TAG, "Task ${task.taskId}: every range done, finishing")
+                            parallelTaskStatusUpdateCompleter.complete(stitchChunks())
                         }
                     }
                 }
@@ -524,8 +551,19 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
      */
     private suspend fun stitchChunks(): TaskStatus {
         val chunksSnapshot = stateMutex.withLock { chunks.toList() }
+        val inPlaceFile = chunksSnapshot.firstOrNull()?.let { inPlaceFileOf(it) } ?: ""
+        if (inPlaceFile.isNotEmpty()) return finishInPlace(chunksSnapshot, inPlaceFile)
         return withContext(Dispatchers.IO) {
             val outFile = File(task.filePath(context.appContext))
+            // Cinemakom (§13.24): joined already by a run stopped before it
+            // could say so: no range file left, the file whole
+            val total = stateMutex.withLock { parallelDownloadContentLength }
+            if (total > 0 && outFile.length() == total && chunksSnapshot.none {
+                    File(it.task.filePath(context.appContext)).exists()
+                }) {
+                Log.i(TAG, "Task ${task.taskId}: joined already")
+                return@withContext TaskStatus.complete
+            }
             var completed = false
             try {
                 val dataBuffer = ByteArray(bufferSize)
@@ -591,6 +629,98 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
 
 
     /**
+     * Cinemakom (patch P, docs/DOWNLOADS.md §13.25): the ranges' part MD5s,
+     * merged into one file for the app's check (`.partial/md5/<task>.parts`),
+     * which then reads only the parts that aren't in it
+     */
+    private fun mergePartDigests(chunksSnapshot: List<Chunk>) {
+        val meta = try {
+            bdJson.decodeFromString<ChunkTaskMetaData>(chunksSnapshot.first().task.metaData)
+        } catch (_: Exception) {
+            return
+        }
+        for (temp in InPlaceTarget.markerDirs(context.appContext)) {
+            val dir = InPlaceTarget.partsDir(temp, task.taskId)
+            if (!dir.exists()) continue
+            val into = InPlaceTarget.partsFile(temp, task.taskId)
+            if (meta.partSize > 0 && PartHasher.merge(dir, meta.partSize, meta.fileSize, into)) {
+                Log.i(TAG, "Task ${task.taskId}: part MD5s in ${into.name}")
+            } else {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    /** Cinemakom (patch O): the shared file's name of [chunk], or "" */
+    private fun inPlaceFileOf(chunk: Chunk): String = try {
+        bdJson.decodeFromString<ChunkTaskMetaData>(chunk.task.metaData).inPlaceFile
+    } catch (_: Exception) {
+        ""
+    }
+
+    /**
+     * Cinemakom (patch O, docs/DOWNLOADS.md §13.24): every range wrote into
+     * [inPlaceFile] beside the destination: when it holds every byte, it's
+     * renamed into place and the ranges' markers go. A rename in one folder,
+     * so nothing is left for the system to stop.
+     *
+     * Already renamed (a run stopped before it could say so): complete. Any
+     * other size means the ranges' bookkeeping went wrong, so the bytes can't
+     * be trusted: the file and markers go and the download fails (the app
+     * starts it over).
+     */
+    private suspend fun finishInPlace(chunksSnapshot: List<Chunk>, inPlaceFile: String): TaskStatus {
+        val total = stateMutex.withLock { parallelDownloadContentLength }
+        return withContext(Dispatchers.IO) {
+            val outFile = File(task.filePath(context.appContext))
+            val dir = File(chunksSnapshot.first().task.filePath(context.appContext)).parentFile
+            val shared = File(dir, inPlaceFile)
+            val markers = chunksSnapshot.map { it.task.taskId }
+            try {
+                if (task.baseDirectory != BaseDirectory.root) {
+                    val baseDir = baseDirPath(context.appContext, task.baseDirectory)
+                        ?: throw IllegalStateException("External storage is requested but not available")
+                    if (!isFileWithinDirectory(outFile, File(baseDir))) {
+                        throw SecurityException("Destination path escapes base directory: ${outFile.path}")
+                    }
+                }
+                if (!shared.exists() && outFile.length() == total) {
+                    Log.i(TAG, "Task ${task.taskId}: in place, renamed already")
+                } else {
+                    val length = shared.length()
+                    if (length != total) {
+                        throw java.io.IOException("${shared.name} holds $length of $total bytes")
+                    }
+                    if (outFile.exists()) outFile.delete()
+                    if (!shared.renameTo(outFile)) {
+                        throw java.io.IOException("Could not rename ${shared.path} to ${outFile.path}")
+                    }
+                    Log.i(TAG, "Task ${task.taskId}: in place, renamed to ${outFile.name}")
+                }
+                InPlaceTarget.deleteMarkers(context.appContext, markers)
+                mergePartDigests(chunksSnapshot)
+                TaskStatus.complete
+            } catch (e: Exception) {
+                Log.i(TAG, "Error finishing in place: $e")
+                taskException = TaskException(
+                    ExceptionType.fileSystem,
+                    description = "Error finishing in place: $e"
+                )
+                try {
+                    shared.delete()
+                } catch (_: Exception) {
+                    // ignore
+                }
+                InPlaceTarget.deleteMarkers(context.appContext, markers)
+                for (temp in InPlaceTarget.markerDirs(context.appContext)) {
+                    InPlaceTarget.partsDir(temp, task.taskId).deleteRecursively()
+                }
+                TaskStatus.failed
+            }
+        }
+    }
+
+    /**
      * Returns a list of chunk information for this task, and sets
      * [parallelDownloadContentLength] to the total length of the download
      *
@@ -629,23 +759,42 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
             val actualChunks = min(requestedChunks.toLong(), contentLength).toInt()
             val baseSize = contentLength / actualChunks
             val remainder = contentLength % actualChunks
+            // Cinemakom (patch P, §13.25): with a multipart ETag, ranges start
+            // on its parts' boundaries, so each range holds whole parts and
+            // hashes them as it writes them (with fewer parts than ranges,
+            // the parts across a boundary are left to the app's check)
+            val eTag = headers.entries
+                .firstOrNull { it.key?.equals("etag", ignoreCase = true) == true }
+                ?.value?.firstOrNull()
+            val partSize = InPlaceTarget.partSizeOf(eTag, contentLength)
+            val partCount = if (partSize > 0) (contentLength + partSize - 1) / partSize else 0
+            val aligned = partSize > 0 && partCount >= actualChunks
             var offset = 0L
+            // Cinemakom (§13.10 patch 3): beside the destination, hidden.
+            // Patch J (docs/DOWNLOADS.md §13.16): ending in the video's own
+            // extension, or Android refuses the file in Movies/ (EPERM: a
+            // shared folder takes only its own media types)
+            val ext = task.filename.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+            fun chunkName(i: Int) = ".${task.filename}.$i.chunk$ext"
             return (0 until actualChunks).map { i ->
-                val size = baseSize + if (i < remainder) 1L else 0L
+                val size = if (aligned) {
+                    val parts = partCount / actualChunks + if (i < partCount % actualChunks) 1 else 0
+                    min(parts * partSize, contentLength - offset)
+                } else baseSize + if (i < remainder) 1L else 0L
                 val from = offset
                 val to = offset + size - 1L
                 offset += size
                 Chunk(
                     parentTask = task,
                     url = task.urls[i % task.urls.size],
-                    // Cinemakom (§13.10 patch 3): beside the destination, hidden.
-                    // Patch J (docs/DOWNLOADS.md §13.16): ending in the video's
-                    // own extension, or Android refuses the file in Movies/
-                    // (EPERM: a shared folder takes only its own media types)
-                    filename = ".${task.filename}.$i.chunk" +
-                        task.filename.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" },
+                    filename = chunkName(i),
                     from = from,
-                    to = to
+                    to = to,
+                    // Cinemakom (patch O, §13.24): every range writes into the
+                    // first one's file, so finishing is a rename
+                    inPlaceFile = chunkName(0),
+                    partSize = partSize,
+                    fileSize = contentLength
                 )
             }
         } catch (_: NoSuchElementException) {
@@ -682,7 +831,16 @@ class Chunk private constructor(
     /**
      * Constructor that also creates the [Task] associated with this [Chunk]
      */
-    constructor(parentTask: Task, url: String, filename: String, from: Long, to: Long) : this(
+    constructor(
+        parentTask: Task,
+        url: String,
+        filename: String,
+        from: Long,
+        to: Long,
+        inPlaceFile: String = "",
+        partSize: Long = 0,
+        fileSize: Long = 0
+    ) : this(
         parentTaskId = parentTask.taskId,
         url,
         filename,
@@ -707,7 +865,7 @@ class Chunk private constructor(
             requiresWiFi = parentTask.requiresWiFi,
             allowPause = parentTask.allowPause,
             priority = parentTask.priority,
-            metaData = bdJson.encodeToString<ChunkTaskMetaData>(ChunkTaskMetaData(parentTask.taskId, from, to, parentTask.metaData)),
+            metaData = bdJson.encodeToString<ChunkTaskMetaData>(ChunkTaskMetaData(parentTask.taskId, from, to, parentTask.metaData, inPlaceFile, partSize, fileSize)),
             taskType = "DownloadTask"
         ),
         from,
@@ -722,5 +880,13 @@ data class ChunkTaskMetaData(
     val parentTaskId: String,
     val from: Long,
     val to: Long,
-    val parentMetaData: String = "" // Cinemakom (§13.10 patch 4): the quality
+    val parentMetaData: String = "", // Cinemakom (§13.10 patch 4): the quality
+    // Cinemakom (patch O, §13.24): the file in the chunk's folder that every
+    // range writes into at its own offset; empty for a download made before,
+    // whose ranges write files of their own that the join puts together
+    val inPlaceFile: String = "",
+    // Cinemakom (patch P, §13.25): the ETag's part size (0: not multipart)
+    // and the file's size, for the part MD5s made while downloading
+    val partSize: Long = 0,
+    val fileSize: Long = 0
 )

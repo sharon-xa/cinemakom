@@ -134,3 +134,59 @@
 - [x] **14. Minor hygiene** *(2026-11-22: cleared on fail and pause; `contentUri` kept for the MediaStore fallback, DOWNLOADS.md §12)*
   - Clear `_lastProgressSavedAt` on `_fail()` and `pause()` in `lib/data/repositories/downloads_repository.dart`.
   - Decide whether to keep `Download.contentUri` (schema 4) for future MediaStore fallback or document why it remains unused now that `Files.move` into `Movies/Cinemakom` succeeded on Android 15.
+
+---
+
+## Android, left from the phone session of 2026-12-11
+
+> Branch `android-fixes`, commits `b5ce26f..6a618b1`. What was found and fixed is in `docs/DOWNLOADS.md` §13.24–13.26; this is what's still open. The phone: OnePlus CPH2423 (Android 15, ColorOS), adb `S4Q8IVAULJTKGIDQ`, release APK signed with the release key (`android/key.properties`). The 4K test film: Oppenheimer 2160p (video 1065008, 29,901,349,360 bytes, ETag of 28 parts of 1 GiB); a quick one: Arthur Christmas 1080p (11812, 2.4 GB, 72 parts of 32 MiB).
+
+### Not done
+
+- [ ] **15. The phone under load: the launcher's ANR and Cinemakom at 91% CPU** *(last night's #10)*
+  - **Then:** the ranges were copied across mounts and joined, ~50 GB of writes after the last byte, with YouTube playing; the launcher froze and the phone ran at 48 °C.
+  - **Now:** the copies and the join are gone (patch O), and the 4K run of 2026-12-11 logged no ANR and no skipped frame, but the phone was idle and CPU and temperature weren't recorded.
+  - **To do:** repeat last night's case: a 4K download with YouTube (1440p) playing, the app in the background. Record `top -b -d 5 -n …` for the app's pid, `dumpsys thermalservice` (skin), and logcat (`ANR in`, `Choreographer … Skipped`). Must see: no ANR, the app's CPU low while it downloads (it only writes; the hashing is MD5 over each 1 MiB block), the phone usable.
+  - **Weaker phones:** the per-block MD5 (patch P) costs CPU while downloading; measure it here, and if it shows, consider a lower-end device or a slower hash path.
+
+- [ ] **16. The stale speed during the finish** *(last night's #9, part)*
+  - **Then:** the row kept its last speed and time left during the minutes-long join, while it still said downloading.
+  - **Now:** the finish takes 0.2 s, so it's barely visible, but nothing in the code clears the speed when the last byte arrives: the row keeps its last `DownloadProgress` until `running -> checking`.
+  - **To do:** when the engine reports the full size (fraction 1), drop `bytesPerSecond` and `timeLeft` from the row's progress (`_onEvent`, `DownloaderProgress`, `lib/data/repositories/downloads_repository.dart`), with a test.
+
+### Partly done
+
+- [ ] **17. ColorOS's freezer stops work in the background** *(last night's #2)*
+  - **Done:** nothing heavy is left after the last byte. The rename takes 0.2 s and the check reads nothing (part MD5s made while downloading, patch P), so it ends long before the freeze (~20 s after the app's network goes quiet). Proven on the 4K film.
+  - **Left:** a check that still has to read is frozen with the app and stands still until it's opened (seen: 9 minutes, then 260 s in the foreground). That happens for: a file whose ETag is a plain MD5 (a single part, up to 1 GiB: read whole); a download begun on a build before patch P; ranges not on part boundaries (fewer parts than ranges: the parts across a boundary are read). Also not handled: a download paused or waiting for the network while the app is frozen.
+  - **To do:** decide whether a check that must read keeps the app alive. One option: finish the parent UIDT job only after the app's verdict, so the system counts it as working. Or hash single-part files while downloading too (one range, or MD5 state carried across ranges). Measure how long a 1 GiB read takes on a weaker phone (this one: ~115–140 MB/s).
+
+- [ ] **18. A Pause the engine hasn't taken** *(last night's #7)*
+  - **Done:** `Downloader.pauseUnconfirmed`; the row stays paused and the reconcile asks the engine to pause again (test: "a pause the engine has not taken yet stays a pause…").
+  - **Left:** not seen on the phone. The case needs the system to have stopped the download's run (the freezer, or "Task was stopped by the system") and the user to press Pause then.
+  - **To do:** reproduce: a download in the background until logcat shows the parent stopped (`stopped by the system`, or force a stop with `cmd jobscheduler timeout io.github.sharon_xa.cinemakom` if that works on ColorOS), then Pause from the Downloads tab. Must see: the row stays Paused (the log: `reconcile: the pause not taken yet, asking again`), no download traffic, and Resume continues from the saved bytes.
+
+- [ ] **19. "Download paused" left beside the result** *(last night's #9, part)*
+  - **Done:** posting the app's verdict removes the engine's own notification for the task (`UpdateNotificationWorker`, patch H).
+  - **Left:** not seen on the phone: the 4K run never paused before the verdict, so there was no "Download paused" to remove.
+  - **To do:** a download that pauses for the network near its end (Wi-Fi off at ~95%, then on), or a user Pause then Resume, with the app in the background; at the verdict, `dumpsys notification --noredact` must list one notification for the film ("Downloaded"), not two.
+
+- [ ] **20. A resume that finds every range finished** *(last night's #3)*
+  - **Done:** the resume goes straight to the finish (`ParallelDownloadTaskRunner`, "every range done, finishing"), and there's no join left to hang.
+  - **Left:** not run on the phone (the kill test resumed with ranges still running).
+  - **To do:** kill the app (`am force-stop`) between the last range's "Successfully downloaded … in place" and "in place, renamed" (hard by hand: the gap is ~0.2 s), or test it in the engine's JVM tests by faking the chunk states.
+
+- [ ] **21. The in-place finish deletes a file that isn't whole** *(last night's #4, part)*
+  - **Done:** the join, its blocking copy and its deletion of every range file are gone.
+  - **Left:** `finishInPlace` deletes the shared file and the markers and fails when the file's length isn't the full size. With every range reporting done that shouldn't happen, but if it does (a range's bookkeeping wrong), the saved bytes go with it.
+  - **To do:** decide whether that case should keep the file and fall back to resuming the ranges from their markers instead of deleting.
+
+- [ ] **22. A deleted film's space comes back late** *(found 2026-12-11; not the app's fault)*
+  - Deleting the finished 28 GB film freed its space ~2 minutes later: the system's media indexing (`media.extractor`, `com.oplus.dmp`) had it open after the app added it to the media library. The Downloads tab's "free" figure is wrong until then.
+  - **To do (maybe):** nothing in the app, or re-read the free space a little later after a big delete.
+
+### Housekeeping
+
+- [ ] The empty `.partial/md5` folder left on the phone by the build before `6f050b2` goes with the next download's check; nothing to do unless it stays.
+- [ ] Push `android-fixes` to origin when the owner says so.
+

@@ -306,12 +306,24 @@ private class ConnectivityStreamHandler(
     private var lastOnline: Boolean? = null
     private val check = Runnable { checkNow() }
 
+    /**
+     * The default network as its callbacks last gave it (docs/DOWNLOADS.md
+     * §13.26). `activeNetwork` is null while the system blocks this app's
+     * network (Android's background restrictions, ColorOS's freezer closing
+     * its sockets), so it read as "no network" and paused every download
+     * whenever the app left the screen. The callbacks still give the network
+     * then (`onBlockedStatusChanged`): the device is online.
+     */
+    @Volatile private var defaultNetwork: Network? = null
+    @Volatile private var defaultCaps: NetworkCapabilities? = null
+    @Volatile private var heard = false
+
     private fun checkNow() {
         val events = sink ?: return
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return
         val online = try {
-            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            val caps = if (heard) defaultCaps else cm.getNetworkCapabilities(cm.activeNetwork)
             caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         } catch (_: Exception) {
             true
@@ -333,12 +345,31 @@ private class ConnectivityStreamHandler(
         sink = events
         checkNow()
         val cb = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = schedule()
-            override fun onLost(network: Network) = schedule()
+            override fun onAvailable(network: Network) {
+                if (defaultNetwork != network) defaultCaps = cm.getNetworkCapabilities(network)
+                defaultNetwork = network
+                heard = true
+                schedule()
+            }
+            override fun onLost(network: Network) {
+                if (defaultNetwork == null || defaultNetwork == network) {
+                    defaultNetwork = null
+                    defaultCaps = null
+                }
+                heard = true
+                schedule()
+            }
             override fun onCapabilitiesChanged(
                 network: Network,
                 networkCapabilities: NetworkCapabilities,
-            ) = schedule()
+            ) {
+                defaultNetwork = network
+                defaultCaps = networkCapabilities
+                heard = true
+                schedule()
+            }
+            // Blocked or not, the network is there: nothing changes
+            override fun onBlockedStatusChanged(network: Network, blocked: Boolean) = schedule()
             override fun onUnavailable() = schedule()
         }
         callback = cb
@@ -353,6 +384,9 @@ private class ConnectivityStreamHandler(
         mainHandler.removeCallbacks(check)
         sink = null
         lastOnline = null
+        heard = false
+        defaultNetwork = null
+        defaultCaps = null
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         val cb = callback
         callback = null

@@ -220,7 +220,7 @@ class _ActiveRow extends ConsumerWidget {
         if (retry == RetryKind.startOver) l10n.downloadCantContinue else ?sizes,
       ]),
       DownloadStatus.checking => context.joinMeta([
-        l10n.downloadChecking,
+        ...checkingParts(l10n, progress),
         d.quality,
       ]),
       DownloadStatus.complete => '',

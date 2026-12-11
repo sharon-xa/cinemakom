@@ -56,6 +56,15 @@ class UpdateNotificationWorker(applicationContext: Context, workerParams: Worker
         } else {
             // update notification for this taskStatus
             val taskStatus = TaskStatus.entries[taskStatusOrdinal]
+            if (verdictNotificationId != null) {
+                // Cinemakom (docs/DOWNLOADS.md §13.26): the app's verdict is the
+                // last word on the task, so the engine's own last notification
+                // goes ("Download paused" stayed beside "Downloaded" when the
+                // last thing the engine said was a pause)
+                with(NotificationManagerCompat.from(applicationContext)) {
+                    cancel(task.taskId.hashCode())
+                }
+            }
             NotificationService.updateNotification(this, taskStatus)
         }
         return Result.success()

@@ -12,8 +12,14 @@ class FakeFileChecks {
   bool hold = false;
 
   /// What each check was asked: the path, size, ETag and md5chksum.
-  final calls = <({String path, int? size, String? etag, String? md5})>[];
+  final calls =
+      <
+        ({String path, int? size, String? etag, String? md5, KnownParts? known})
+      >[];
   final _waiting = <Completer<FileCheckResult>>[];
+
+  /// Each check's progress callback, to report a fraction read.
+  final progress = <void Function(double fraction)?>[];
   int canceled = 0;
 
   /// Checks still waiting ([hold]).
@@ -32,9 +38,11 @@ class FakeFileChecks {
     required int? size,
     required String? etag,
     String? md5b64,
+    KnownParts? known,
     void Function(double fraction)? onProgress,
   }) {
-    calls.add((path: path, size: size, etag: etag, md5: md5b64));
+    calls.add((path: path, size: size, etag: etag, md5: md5b64, known: known));
+    progress.add(onProgress);
     if (!hold) return FileCheck(Future.value(FileCheckResult(outcome, how)));
     final c = Completer<FileCheckResult>();
     _waiting.add(c);

@@ -461,6 +461,24 @@ Future<TaskStatus> stitchChunks() async {
     await Directory(p.dirname(destPath)).create(recursive: true);
     final sorted = chunks.sorted((a, b) => a.fromByte - b.fromByte);
     final first = File(await sorted.first.task.filePath());
+    // Cinemakom (docs/DOWNLOADS.md §13.24): joined already by a run killed
+    // before it could say so (the killed task's continue resumes it with
+    // every range done): no range file left, the file whole
+    final total = chunks.fold<int>(
+      0,
+      (sum, c) => sum + c.toByte - c.fromByte + 1,
+    );
+    final done = File(destPath);
+    if (await done.exists() && await done.length() == total) {
+      var left = false;
+      for (final chunk in chunks) {
+        if (await File(await chunk.task.filePath()).exists()) left = true;
+      }
+      if (!left) {
+        completed = true;
+        return TaskStatus.complete;
+      }
+    }
     if (!await first.exists()) {
       throw const FileSystemException('Missing chunk file');
     }

@@ -227,4 +227,29 @@ after its check (H). Everything else is upstream's:
      temp folder. Before, WorkManager restarted the chunks from 0 with no
      parent, the app's start enqueued the parent from 0 beside them, and a
      416 started it over.
+  O. (Android, 2026-12-11, docs/DOWNLOADS.md §13.24) Ranges written in
+     place: each chunk writes into the first chunk's file beside the
+     destination at its own offset (`InPlaceOutputStream` in the new
+     `InPlaceChunk.kt`, used by `DownloadTaskRunner.kt` for a chunk whose
+     `ChunkTaskMetaData.inPlaceFile` is set; `createChunks` sets it), and its
+     partial file in the temp folder is a marker, a sparse file whose length
+     is the bytes written; the join is a rename (`finishInPlace` in
+     `ParallelDownloadTaskRunner.kt`), which deletes the markers. A resume
+     with every chunk complete finishes at once, and a file already joined
+     counts as finished (`stitchChunks` in Kotlin and in
+     `desktop/parallel_download_isolate.dart`); `continueKilled`
+     (`desktop/killed_tasks.dart`) continues from a whole file and judges an
+     in-place chunk by its marker or its stored status. Before, every chunk
+     was copied from the temp folder into `Movies/` (another mount: EXDEV)
+     and the join copied three of four again. JVM tests in `android/src/test`
+     (`InPlaceOutputStreamTest`, `build.gradle` adds the folder).
+  P. (Android, 2026-12-11, docs/DOWNLOADS.md §13.25) Part MD5s while
+     downloading: `createChunks` reads the multipart ETag's part size
+     (`InPlaceTarget.partSizeOf`) and starts the ranges on part boundaries;
+     `ChunkTaskMetaData` carries `partSize` and `fileSize`; an in-place chunk
+     hashes the parts it holds as it writes them (`PartHasher` in
+     `InPlaceChunk.kt`) into `<temp folder>/md5/<parent>/<chunk>`, and
+     `finishInPlace` merges them into `<temp folder>/md5/<parent>.parts` for
+     the app's check. `tempFilenameFor` is exported. JVM tests in
+     `PartHasherTest`.
   Marked `Cinemakom`.

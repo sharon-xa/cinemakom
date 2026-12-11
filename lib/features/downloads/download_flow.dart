@@ -210,6 +210,17 @@ int downloadDoneBytes(Download d, DownloadProgress? progress) {
 
 /// 0–1 progress fraction for [d], using live progress when running and saved
 /// bytes otherwise (DOWNLOADS.md §5.10).
+/// The parts of "Checking", then "Checking · 45%" while the check reads
+/// the file (docs/DOWNLOADS.md §13.26; the check's own fraction is a
+/// checking row's progress). Join them with `context.joinMeta`.
+List<String> checkingParts(
+  AppLocalizations l10n,
+  DownloadProgress? progress,
+) => [
+  l10n.downloadChecking,
+  if (progress != null) '${(progress.fraction.clamp(0.0, 1.0) * 100).floor()}%',
+];
+
 double downloadFraction(Download d, DownloadProgress? progress) {
   if (d.status == DownloadStatus.complete) return 1;
   if (progress != null) return progress.fraction.clamp(0.0, 1.0);

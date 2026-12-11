@@ -22,6 +22,8 @@ export 'src/task.dart';
 export 'src/transfer.dart';
 export 'src/transfers.dart';
 export 'src/transfer_hint.dart';
+// Cinemakom (patch P): the partial files' and part MD5s' names
+export 'src/utils.dart' show tempFilenameFor;
 export 'src/uri/uri_utils.dart';
 export 'src/widgets/transfer_button.dart';
 export 'src/widgets/transfer_list_tile.dart';

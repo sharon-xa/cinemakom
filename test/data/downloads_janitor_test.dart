@@ -202,6 +202,52 @@ void main() {
     expect(report.removedVideos, 1);
   });
 
+  test('a failed download that can continue keeps its subtitles, range '
+      'files and folder; one that can\'t loses them (§13.26)', () async {
+    // In ranges: no video until the end, the first range's file and the
+    // subtitles beside it
+    final waitDir = p.join(dlRoot.path, 'Waiting Movie');
+    final waitRange = _write(
+      p.join(waitDir, '.Waiting Movie 2160p.mp4.0.chunk.mp4'),
+      500,
+    );
+    final waitSub = _write(p.join(waitDir, 'Waiting Movie 2160p.ar.srt'), 30);
+    final deadDir = p.join(dlRoot.path, 'Dead Movie');
+    final deadSub = _write(p.join(deadDir, 'Dead Movie 2160p.ar.srt'), 30);
+    DownloadedSubtitle sub(String name) =>
+        DownloadedSubtitle(language: 'ar', fileName: name, format: 'srt');
+    final rows = [
+      _row(
+        'wait',
+        dir: waitDir,
+        fileName: 'Waiting Movie 2160p.mp4',
+        status: DownloadStatus.failed,
+        totalBytes: 29901349360,
+        subtitles: [sub('Waiting Movie 2160p.ar.srt')],
+      ),
+      _row(
+        'dead',
+        dir: deadDir,
+        fileName: 'Dead Movie 2160p.mp4',
+        status: DownloadStatus.failed,
+        totalBytes: 1000,
+        subtitles: [sub('Dead Movie 2160p.ar.srt')],
+      ),
+    ];
+    final report = await DownloadsJanitor(clock: () => now).sweep(
+      rows: rows,
+      tempDirs: [tempDir.path],
+      downloadRoots: [dlRoot.path],
+      pathOf: (d) async => p.join(d.directory, d.fileName),
+      canResume: (id) async => id == 'wait',
+    );
+    expect(waitSub.existsSync(), isTrue);
+    expect(waitRange.existsSync(), isTrue);
+    expect(deadSub.existsSync(), isFalse);
+    expect(Directory(deadDir).existsSync(), isFalse);
+    expect(report.removedSubtitles, 1);
+  });
+
   test('keeps every video the user owns; removes only a failed download\'s '
       'leftover, its subtitles and its emptied folder', () async {
     final goodDir = p.join(dlRoot.path, 'Good Movie');
