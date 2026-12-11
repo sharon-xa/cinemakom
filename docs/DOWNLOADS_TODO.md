@@ -139,7 +139,7 @@
 
 ## Android, left from the phone session of 2026-12-11
 
-> Branch `android-fixes`, commits `b5ce26f..6a618b1`. What was found and fixed is in `docs/DOWNLOADS.md` §13.24–13.26; this is what's still open. The phone: OnePlus CPH2423 (Android 15, ColorOS), adb `S4Q8IVAULJTKGIDQ`, release APK signed with the release key (`android/key.properties`). The 4K test film: Oppenheimer 2160p (video 1065008, 29,901,349,360 bytes, ETag of 28 parts of 1 GiB); a quick one: Arthur Christmas 1080p (11812, 2.4 GB, 72 parts of 32 MiB).
+> Commits `b5ce26f..6a618b1`, on `main` since PR #17 (`82f7676`; the `android-fixes` branch is gone, work goes on `main` of `sharon-xa/cinemakom`). What was found and fixed is in `docs/DOWNLOADS.md` §13.24–13.26; this is what's still open. The phone: OnePlus CPH2423 (Android 15, ColorOS), adb `S4Q8IVAULJTKGIDQ`, release APK signed with the release key (`android/key.properties`). The 4K test film: Oppenheimer 2160p (video 1065008, 29,901,349,360 bytes, ETag of 28 parts of 1 GiB); a quick one: Arthur Christmas 1080p (11812, 2.4 GB, 72 parts of 32 MiB).
 
 ### Not done
 
@@ -149,7 +149,7 @@
   - **To do:** repeat last night's case: a 4K download with YouTube (1440p) playing, the app in the background. Record `top -b -d 5 -n …` for the app's pid, `dumpsys thermalservice` (skin), and logcat (`ANR in`, `Choreographer … Skipped`). Must see: no ANR, the app's CPU low while it downloads (it only writes; the hashing is MD5 over each 1 MiB block), the phone usable.
   - **Weaker phones:** the per-block MD5 (patch P) costs CPU while downloading; measure it here, and if it shows, consider a lower-end device or a slower hash path.
 
-- [ ] **16. The stale speed during the finish** *(last night's #9, part)*
+- [x] **16. The stale speed during the finish** *(last night's #9, part; fixed 2026-12-12: at fraction 1 the row drops its speed and time left, DOWNLOADS.md §13.27)*
   - **Then:** the row kept its last speed and time left during the minutes-long join, while it still said downloading.
   - **Now:** the finish takes 0.2 s, so it's barely visible, but nothing in the code clears the speed when the last byte arrives: the row keeps its last `DownloadProgress` until `running -> checking`.
   - **To do:** when the engine reports the full size (fraction 1), drop `bytesPerSecond` and `timeLeft` from the row's progress (`_onEvent`, `DownloaderProgress`, `lib/data/repositories/downloads_repository.dart`), with a test.
@@ -188,5 +188,5 @@
 ### Housekeeping
 
 - [ ] The empty `.partial/md5` folder left on the phone by the build before `6f050b2` goes with the next download's check; nothing to do unless it stays.
-- [ ] Push `android-fixes` to origin when the owner says so.
+- [x] ~~Push `android-fixes` to origin~~: merged into `main` with PR #17 (2026-12-12).
 

@@ -329,6 +329,47 @@ void main() {
     },
   );
 
+  test('every byte in: the row drops its speed and time left before the '
+      'finish', () async {
+    await env.start();
+    await env.repo.download(movie, source: await env.source('240p'));
+    final progress = <Map<String, DownloadProgress>>[];
+    final sub = env.repo.watchProgress().listen(progress.add);
+
+    env.downloader.send(
+      const DownloaderProgress(
+        '3119279',
+        fraction: 0.97,
+        expectedBytes: 2000,
+        bytesPerSecond: 12e6,
+        timeLeft: Duration(seconds: 3),
+      ),
+    );
+    await env.settle();
+    expect(progress.last[movie.id]!.bytesPerSecond, 12e6);
+    expect(progress.last[movie.id]!.timeLeft, const Duration(seconds: 3));
+
+    // The last range done (patch K): 100% at once, the engine still
+    // finishing; its speed is the one it last measured.
+    env.downloader.send(
+      const DownloaderProgress(
+        '3119279',
+        fraction: 1,
+        expectedBytes: 2000,
+        bytesPerSecond: 12e6,
+        timeLeft: Duration.zero,
+      ),
+    );
+    await env.settle();
+    final last = progress.last[movie.id]!;
+    expect(last.fraction, 1);
+    expect(last.expectedBytes, 2000);
+    expect(last.bytesPerSecond, isNull);
+    expect(last.timeLeft, isNull);
+    expect((await env.store.get(movie.id))!.status, DownloadStatus.running);
+    await sub.cancel();
+  });
+
   test('a refused URL is retried once with a fresh one, then fails', () async {
     await env.start();
     await env.repo.download(movie, source: await env.source('720p'));

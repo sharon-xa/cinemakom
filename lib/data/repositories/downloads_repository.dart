@@ -2253,13 +2253,17 @@ class DownloadsRepository {
         // be stuck on the native side (seen on the TCL: 99% until the
         // Downloads tab's reconcile fetched it). The guard asks for it.
         if (event.fraction >= _endFraction) _armStallGuard(d.videoId);
+        // Every byte is in: what's left is the engine's finish (a rename,
+        // or the join of an older download) and then the check. The last
+        // speed and time left would stand on the row until `checking`.
+        final allIn = event.fraction >= 1;
         _setProgress(
           d.videoId,
           DownloadProgress(
             fraction: event.fraction,
             expectedBytes: total,
-            bytesPerSecond: event.bytesPerSecond,
-            timeLeft: event.timeLeft,
+            bytesPerSecond: allIn ? null : event.bytesPerSecond,
+            timeLeft: allIn ? null : event.timeLeft,
           ),
         );
         final now = _clock();
