@@ -131,6 +131,9 @@ class BDPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
             ConcurrentHashMap.newKeySet() // <runId> of runs that release their own slot when they end
         val activeUidtJobTaskIds: MutableSet<String> =
             ConcurrentHashMap.newKeySet() // <taskId> of currently running UIDT jobs
+        // Cinemakom (patch Q): <taskId> whose verdict the app has posted, for a
+        // finished run that waits for it (ParallelDownloadTaskRunner.afterComplete)
+        val verdictTaskIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
         val notificationConfigJsonStrings =
             Collections.synchronizedMap(mutableMapOf<String, String>()) // by taskId
         var forceFailPostOnBackgroundChannel = false
@@ -1213,6 +1216,14 @@ class BDPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
     private suspend fun methodVerdictNotification(call: MethodCall): Any? =
         withContext(defaultScope.coroutineContext) {
             val args = call.arguments as List<*>
+            // patch Q: a finished run waiting for the app's check ends now
+            if (args[2] != null) {
+                try {
+                    verdictTaskIds.add(bdJson.decodeFromString<Task>(args[0] as String).taskId)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Could not read the verdict's task: $e")
+                }
+            }
             NotificationService.createUpdateNotificationWorker(
                 applicationContext,
                 args[0] as String,

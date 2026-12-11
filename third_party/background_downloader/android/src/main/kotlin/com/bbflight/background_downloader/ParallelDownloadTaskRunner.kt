@@ -4,6 +4,7 @@ import android.util.Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -21,6 +22,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.min
 
 class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) {
@@ -37,6 +39,9 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
     private var chunkTaskIds: Set<String> = emptySet()
 
     companion object {
+        /** Cinemakom (patch Q): how long a finished run waits for the app's verdict */
+        const val verdictWaitMillis = 5 * 60 * 1000L
+
         /**
          * Cinemakom (patch N, docs/DOWNLOADS.md §13.22): whether a run of the
          * [chunkTask] belongs to a parent run in this process that knows it
@@ -629,25 +634,165 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
 
 
     /**
-     * Cinemakom (patch P, docs/DOWNLOADS.md §13.25): the ranges' part MD5s,
-     * merged into one file for the app's check (`.partial/md5/<task>.parts`),
-     * which then reads only the parts that aren't in it
+     * Cinemakom (patches P and Q, docs/DOWNLOADS.md §13.25, §13.27): the part
+     * MD5s the ranges made while writing, plus what they couldn't hash (the
+     * parts across a range's boundary; a single-part file's whole MD5),
+     * hashed now from [outFile] ([total] bytes), into one file for the app's
+     * check (`.partial/md5/<task>.parts`), which then reads nothing. Never
+     * fails the finish: anything wrong leaves the reading to the app.
      */
-    private fun mergePartDigests(chunksSnapshot: List<Chunk>) {
-        val meta = try {
-            bdJson.decodeFromString<ChunkTaskMetaData>(chunksSnapshot.first().task.metaData)
-        } catch (_: Exception) {
-            return
-        }
-        for (temp in InPlaceTarget.markerDirs(context.appContext)) {
+    private suspend fun writeFinishDigests(chunksSnapshot: List<Chunk>, outFile: File, total: Long) {
+        val dirs = InPlaceTarget.markerDirs(context.appContext)
+        val known = mutableMapOf<Long, String>()
+        var home: File? = null
+        for (temp in dirs) {
             val dir = InPlaceTarget.partsDir(temp, task.taskId)
             if (!dir.exists()) continue
-            val into = InPlaceTarget.partsFile(temp, task.taskId)
-            if (meta.partSize > 0 && PartHasher.merge(dir, meta.partSize, meta.fileSize, into)) {
-                Log.i(TAG, "Task ${task.taskId}: part MD5s in ${into.name}")
-            } else {
-                dir.deleteRecursively()
+            if (home == null) home = temp
+            known.putAll(PartHasher.read(dir))
+            dir.deleteRecursively()
+        }
+        val temp = home ?: dirs.firstOrNull() ?: return
+        val into = InPlaceTarget.partsFile(temp, task.taskId)
+        val eTag = ifMatchOf(task)
+        val fromRanges = known.size
+        val job = currentCoroutineContext()[Job]
+        val started = System.currentTimeMillis()
+        try {
+            val done = FinishDigests.complete(outFile, eTag, total, known) {
+                job?.isActive != false && !context.isTaskStopped && !isTaskCanceled()
             }
+            if (done == null) {
+                // what the ranges made, for the app to use; it reads the rest
+                val partSize = chunksSnapshot.firstOrNull()?.let { partSizeOf(it) } ?: 0L
+                if (partSize > 0 && known.isNotEmpty()) PartHasher.write(into, partSize, total, known)
+                Log.i(TAG, "Task ${task.taskId}: part MD5s from the ranges ($fromRanges), the rest left to the app")
+                return
+            }
+            PartHasher.write(into, done.first, total, done.second)
+            val took = System.currentTimeMillis() - started
+            val read = done.second.size - (if (done.first == total) 0 else fromRanges)
+            Log.i(
+                TAG,
+                "Task ${task.taskId}: part MD5s in ${into.name}: $fromRanges from the ranges, " +
+                    "$read hashed at the finish in $took ms"
+            )
+        } catch (e: Exception) {
+            // a stop mid-read included: the file is in place, the app reads
+            Log.i(TAG, "Task ${task.taskId}: no MD5s at the finish: $e")
+        }
+    }
+
+    /** Cinemakom (patch Q): the ETag the download was started with (its `If-Match`) */
+    private fun ifMatchOf(task: Task): String? =
+        task.headers.entries.firstOrNull { it.key.equals("If-Match", ignoreCase = true) }?.value
+
+    /** Cinemakom (patch P): the part size in [chunk]'s metadata (0: none) */
+    private fun partSizeOf(chunk: Chunk): Long = try {
+        bdJson.decodeFromString<ChunkTaskMetaData>(chunk.task.metaData).partSize
+    } catch (_: Exception) {
+        0
+    }
+
+    /**
+     * Cinemakom (patch R, docs/DOWNLOADS.md §13.27): every range said it was
+     * done, but [shared] holds [length] of [total] bytes. Each range's marker
+     * says how many bytes it wrote (never more than it did): a range whose
+     * marker falls short of its size is set back to unfinished, its resume
+     * data (the marker) posted, the parent's chunk list posted, and the run
+     * fails as a passing failure, so the engine's retry (and after it the
+     * app) resumes those ranges from their bytes, the file kept. Null when
+     * no marker falls short or the file is gone: then the bytes on disk
+     * aren't what the markers say, and nothing can be continued.
+     */
+    private suspend fun resumeShortRanges(
+        chunksSnapshot: List<Chunk>,
+        shared: File,
+        length: Long,
+        total: Long
+    ): TaskStatus? {
+        if (!shared.exists()) return null
+        val dirs = InPlaceTarget.markerDirs(context.appContext)
+        val short = InPlaceFinish.shortRanges(chunksSnapshot.map { chunk ->
+            val marker = dirs.map { File(it, tempFilenameFor(chunk.task.taskId)) }.firstOrNull { it.exists() }
+            InPlaceFinish.Range(chunk.task.taskId, chunk.toByte - chunk.fromByte + 1, marker)
+        })
+        if (short.isEmpty()) return null
+        Log.i(
+            TAG,
+            "Task ${task.taskId}: ${shared.name} holds $length of $total bytes; " +
+                "ranges not finished: ${short.joinToString { "${it.taskId} ${it.written}/${it.size}" }}; " +
+                "continuing them from their bytes"
+        )
+        val eTag = ifMatchOf(task)
+        val ids = short.map { it.taskId }.toSet()
+        val snapshot = stateMutex.withLock {
+            for (chunk in chunks) {
+                if (chunk.task.taskId in ids) {
+                    chunk.status = TaskStatus.failed
+                    val range = short.first { it.taskId == chunk.task.taskId }
+                    chunk.progress = range.written.toDouble() / range.size
+                }
+            }
+            chunks.toList()
+        }
+        for (range in short) {
+            val marker = range.marker ?: continue
+            if (range.written <= 0) continue // no bytes: the range runs again from its start
+            val chunk = snapshot.first { it.task.taskId == range.taskId }
+            processResumeData(ResumeData(chunk.task, marker.absolutePath, range.written, eTag), prefs)
+        }
+        postOnBackgroundChannel("resumeData", task, bdJson.encodeToString<List<Chunk>>(snapshot))
+        taskException = TaskException(
+            ExceptionType.connection,
+            description = "Ranges not finished (${shared.name} holds $length of $total bytes): continuing from their bytes"
+        )
+        return TaskStatus.failed
+    }
+
+    /** Cinemakom (patch Q): set by a finish in place, for [afterComplete] */
+    private var finishedInPlace = false
+
+    /**
+     * Cinemakom (patch Q, docs/DOWNLOADS.md §13.27): a download finished in
+     * place says complete now and stays open until the app's check has
+     * posted its verdict (`verdictNotification`), at most [verdictWaitMillis]:
+     * the job (or foreground service) still running counts the app as
+     * working, so the system is less likely to freeze it mid-check (ColorOS
+     * froze it ~20 s after its network went quiet, a check reading the file
+     * then stood still until the app was opened). Not when the app's Flutter
+     * side isn't there to check (nothing would answer), and the wait ends at
+     * once on a cancel or a stop.
+     */
+    override suspend fun afterComplete() {
+        if (!finishedInPlace) return
+        if (BDPlugin.backgroundChannel(taskId = task.taskId) == null) return
+        try {
+            BDPlugin.verdictTaskIds.remove(task.taskId)
+            sendCompleteNow()
+            val started = System.currentTimeMillis()
+            while (true) {
+                val waited = System.currentTimeMillis() - started
+                when {
+                    BDPlugin.verdictTaskIds.remove(task.taskId) -> {
+                        Log.i(TAG, "Task ${task.taskId}: the app's verdict after $waited ms")
+                        return
+                    }
+                    context.isTaskStopped || isTaskCanceled() -> {
+                        Log.i(TAG, "Task ${task.taskId}: stopped after $waited ms, waiting for the app's verdict")
+                        return
+                    }
+                    waited >= verdictWaitMillis -> {
+                        Log.i(TAG, "Task ${task.taskId}: no verdict from the app in $waited ms")
+                        return
+                    }
+                }
+                delay(100)
+            }
+        } catch (e: CancellationException) {
+            Log.i(TAG, "Task ${task.taskId}: the wait for the app's verdict was cancelled")
+        } catch (e: Exception) {
+            Log.i(TAG, "Task ${task.taskId}: the wait for the app's verdict ended: $e")
         }
     }
 
@@ -664,10 +809,17 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
      * renamed into place and the ranges' markers go. A rename in one folder,
      * so nothing is left for the system to stop.
      *
-     * Already renamed (a run stopped before it could say so): complete. Any
-     * other size means the ranges' bookkeeping went wrong, so the bytes can't
-     * be trusted: the file and markers go and the download fails (the app
-     * starts it over).
+     * Already renamed (a run stopped before it could say so): complete.
+     * Patch R (§13.27): any other size with ranges whose markers say they
+     * fell short keeps the file and continues those ranges from their bytes
+     * ([resumeShortRanges]). Only when the markers say every byte was
+     * written but the file disagrees (changed or deleted outside) can the
+     * bytes not be trusted: the file and markers go and the download fails
+     * (the app starts it over).
+     *
+     * Patch Q (§13.27): what the ranges couldn't hash is hashed here, after
+     * the rename ([writeFinishDigests]), and the run then waits for the
+     * app's check ([afterComplete]).
      */
     private suspend fun finishInPlace(chunksSnapshot: List<Chunk>, inPlaceFile: String): TaskStatus {
         val total = stateMutex.withLock { parallelDownloadContentLength }
@@ -684,21 +836,22 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
                         throw SecurityException("Destination path escapes base directory: ${outFile.path}")
                     }
                 }
-                if (!shared.exists() && outFile.length() == total) {
-                    Log.i(TAG, "Task ${task.taskId}: in place, renamed already")
-                } else {
-                    val length = shared.length()
-                    if (length != total) {
+                when (InPlaceFinish.step(shared, outFile, total)) {
+                    InPlaceFinish.Step.RENAMED_ALREADY ->
+                        Log.i(TAG, "Task ${task.taskId}: in place, renamed already")
+
+                    InPlaceFinish.Step.NOT_WHOLE -> {
+                        val length = shared.length()
+                        resumeShortRanges(chunksSnapshot, shared, length, total)
+                            ?.let { return@withContext it }
                         throw java.io.IOException("${shared.name} holds $length of $total bytes")
                     }
-                    if (outFile.exists()) outFile.delete()
-                    if (!shared.renameTo(outFile)) {
-                        throw java.io.IOException("Could not rename ${shared.path} to ${outFile.path}")
-                    }
-                    Log.i(TAG, "Task ${task.taskId}: in place, renamed to ${outFile.name}")
+
+                    InPlaceFinish.Step.RENAME -> renameInPlace(shared, outFile)
                 }
                 InPlaceTarget.deleteMarkers(context.appContext, markers)
-                mergePartDigests(chunksSnapshot)
+                writeFinishDigests(chunksSnapshot, outFile, total)
+                finishedInPlace = true
                 TaskStatus.complete
             } catch (e: Exception) {
                 Log.i(TAG, "Error finishing in place: $e")
@@ -718,6 +871,15 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
                 TaskStatus.failed
             }
         }
+    }
+
+    /** Cinemakom (patch O): the whole shared file into place, a rename in one folder */
+    private fun renameInPlace(shared: File, outFile: File) {
+        if (outFile.exists()) outFile.delete()
+        if (!shared.renameTo(outFile)) {
+            throw java.io.IOException("Could not rename ${shared.path} to ${outFile.path}")
+        }
+        Log.i(TAG, "Task ${task.taskId}: in place, renamed to ${outFile.name}")
     }
 
     /**

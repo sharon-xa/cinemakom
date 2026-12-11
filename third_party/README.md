@@ -252,4 +252,23 @@ after its check (H). Everything else is upstream's:
      `finishInPlace` merges them into `<temp folder>/md5/<parent>.parts` for
      the app's check. `tempFilenameFor` is exported. JVM tests in
      `PartHasherTest`.
+  Q. (Android, 2026-12-12, docs/DOWNLOADS.md §13.27) The finish hashes what
+     the ranges couldn't, and waits for the app's check: after the rename,
+     `finishInPlace` (`writeFinishDigests`) has `FinishDigests`
+     (`InPlaceChunk.kt`) read the parts the ranges left out, or, for a
+     plain-MD5 ETag (a single-part file), the whole file as one part of its
+     size, up to 4 GiB, into the `.parts` file (the ETag is the task's
+     `If-Match`). Then the run says complete early (`TaskRunner.afterComplete`
+     and `sendCompleteNow`; the end of the run sends no second one) and stays
+     open until the app posts its verdict (`verdictNotification` adds the
+     task to `BDPlugin.verdictTaskIds`), a cancel or stop, or 5 minutes; not
+     when no Flutter side is attached. JVM tests in `FinishTest`.
+  R. (Android, 2026-12-12, docs/DOWNLOADS.md §13.27) A finish in place whose
+     file isn't whole keeps it when a range's marker falls short of its size
+     (`InPlaceFinish.shortRanges`): those ranges are set back to failed with
+     their markers as resume data, the chunk list is posted, and the run
+     fails as a connection error, so the engine's retry resumes them. Only
+     when every marker is full (the file was changed or deleted outside) do
+     the file and markers go, as before. The finish's file decision is
+     `InPlaceFinish.step`. JVM tests in `FinishTest`.
   Marked `Cinemakom`.

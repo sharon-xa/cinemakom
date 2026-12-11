@@ -214,6 +214,22 @@ Future<FileCheckResult> checkFileNow(
   String noted(String how) =>
       sizeWrong ? '$how; the size field said $size, not $length' : how;
 
+  // A single-part file's MD5, made by the engine when the file was whole
+  // (patch Q, docs/DOWNLOADS.md §13.27), as one part of the file's size:
+  // the whole file's, so nothing is read here
+  if (plan is _Whole &&
+      known != null &&
+      known.partSize >= length &&
+      known.md5[0] != null) {
+    return done(
+      known.md5[0] == plan.hex
+          ? FileCheckOutcome.verified
+          : FileCheckOutcome.damaged,
+      noted('${plan.how}, hashed by the engine'),
+      read: 0,
+    );
+  }
+
   if (plan is _Parts) {
     return _checkParts(
       file,

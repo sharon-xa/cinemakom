@@ -451,6 +451,40 @@ void main() {
       expect(r.how, 'md5chksum');
     });
 
+    // Patch Q (docs/DOWNLOADS.md §13.27): a single-part file's whole MD5,
+    // made by the engine at the finish, as one part of the file's size.
+    Future<FileCheckResult> withWhole(String f, String hex, {int? fileSize}) =>
+        checkFileNow(
+          f,
+          size: smallLength,
+          etag: '"$smallMd5"',
+          known: KnownParts(smallLength, fileSize ?? smallLength, {0: hex}),
+        );
+
+    test('a single-part file\'s MD5 from the engine: nothing is read', () async {
+      final f = write(small);
+      final r = await withWhole(f, smallMd5);
+      expect(r.outcome, FileCheckOutcome.verified);
+      expect(r.how, 'md5, hashed by the engine');
+      expect(r.read, 0);
+    });
+
+    test('a single-part file\'s MD5 from the engine that is wrong fails it',
+        () async {
+      final f = write(small);
+      final r = await withWhole(f, '0' * 32);
+      expect(r.outcome, FileCheckOutcome.damaged);
+      expect(r.read, 0);
+    });
+
+    test('the engine\'s MD5 of another size of file is not used: it is read',
+        () async {
+      final f = write(small);
+      final r = await withWhole(f, '0' * 32, fileSize: smallLength + 1);
+      expect(r.outcome, FileCheckOutcome.verified);
+      expect(r.how, 'md5');
+    });
+
     test('on its own isolate too', () async {
       final f = write(small);
       final r = await FileCheck.start(

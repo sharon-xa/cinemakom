@@ -368,6 +368,15 @@ internal class PartHasher(
          * the folder goes. False when there are none
          */
         fun merge(dir: File, partSize: Long, fileSize: Long, into: File): Boolean {
+            val parts = read(dir)
+            dir.deleteRecursively()
+            if (parts.isEmpty()) return false
+            write(into, partSize, fileSize, parts)
+            return true
+        }
+
+        /** The part MD5s in [dir]'s range files, by part index (empty when none) */
+        fun read(dir: File): MutableMap<Long, String> {
             val parts = sortedMapOf<Long, String>()
             dir.listFiles()?.forEach { f ->
                 f.readLines().forEach { line ->
@@ -377,13 +386,123 @@ internal class PartHasher(
                     if (k != null && hex != null && hex.length == 32) parts[k] = hex
                 }
             }
-            dir.deleteRecursively()
-            if (parts.isEmpty()) return false
+            return parts
+        }
+
+        /** [parts] into [into], in the form the app's check reads (see [merge]) */
+        fun write(into: File, partSize: Long, fileSize: Long, parts: Map<Long, String>) {
             into.parentFile?.mkdirs()
             into.writeText(
-                "$partSize $fileSize\n" + parts.entries.joinToString("") { "${it.key} ${it.value}\n" }
+                "$partSize $fileSize\n" +
+                    parts.entries.sortedBy { it.key }.joinToString("") { "${it.key} ${it.value}\n" }
             )
-            return true
         }
     }
+}
+
+/**
+ * Cinemakom (patch Q, docs/DOWNLOADS.md §13.27): what the ranges couldn't
+ * hash while writing, hashed when the file is whole, by the download's own
+ * run, before it says complete. Natively: Android's MD5 read 1 GiB in 2.3 s
+ * on the phone, where the app's check (Dart) took 7–9 s, and the system
+ * freezes the app ~20 s after its network goes quiet (ColorOS), so a check
+ * left to the app could stand still until the app was opened.
+ *
+ * What it hashes: a multipart ETag's parts the ranges left out (those
+ * across a range's boundary, a run that couldn't hash in order), or, for a
+ * plain ETag (a single-part file, up to 1 GiB: the CDN's MD5 of the whole
+ * file), the whole file, written as one part of the file's size. The app's
+ * check takes them from the parts file and reads nothing.
+ */
+internal object FinishDigests {
+    /** Reads up to this many bytes; more is left to the app's check, which shows its progress */
+    const val readLimit = 4L shl 30
+
+    /**
+     * The part size and every part's MD5 of [file] ([fileSize] bytes, with
+     * the ETag [eTag]), [known] ones (by index, from the ranges) kept and
+     * the rest read; null when there's nothing to do: an ETag of no known
+     * form, more than [limit] bytes to read, or [keepGoing] said stop
+     * (asked between reads).
+     */
+    fun complete(
+        file: File,
+        eTag: String?,
+        fileSize: Long,
+        known: Map<Long, String>,
+        limit: Long = readLimit,
+        keepGoing: () -> Boolean = { true },
+    ): Pair<Long, Map<Long, String>>? {
+        if (fileSize <= 0 || file.length() != fileSize) return null
+        val partSize = InPlaceTarget.partSizeOf(eTag, fileSize).takeIf { it > 0 }
+            ?: if (isPlainMd5(eTag)) fileSize else return null
+        val count = (fileSize + partSize - 1) / partSize
+        val parts = sortedMapOf<Long, String>()
+        val missing = mutableListOf<Long>()
+        for (k in 0 until count) {
+            val hex = if (partSize == fileSize) null else known[k]
+            if (hex != null) parts[k] = hex else missing.add(k)
+        }
+        val toRead = missing.sumOf { k -> min((k + 1) * partSize, fileSize) - k * partSize }
+        if (toRead > limit) return null
+        if (missing.isEmpty()) return Pair(partSize, parts)
+        FileInputStream(file).use { input ->
+            val channel = input.channel
+            val buf = ByteBuffer.allocate(4 shl 20)
+            for (k in missing) {
+                val d = MessageDigest.getInstance("MD5")
+                var at = k * partSize
+                val end = min((k + 1) * partSize, fileSize)
+                while (at < end) {
+                    if (!keepGoing()) return null
+                    buf.clear()
+                    buf.limit(min(buf.capacity().toLong(), end - at).toInt())
+                    val n = channel.read(buf, at)
+                    if (n <= 0) return null // shorter than it said
+                    d.update(buf.array(), 0, n)
+                    at += n
+                }
+                parts[k] = d.digest().joinToString("") { "%02x".format(it) }
+            }
+        }
+        return Pair(partSize, parts)
+    }
+
+    /** A plain MD5 ETag (no `-N`): the CDN's whole-file MD5 */
+    fun isPlainMd5(eTag: String?): Boolean {
+        var tag = eTag?.trim() ?: return false
+        if (tag.startsWith("W/")) return false
+        tag = tag.removePrefix("\"").removeSuffix("\"").lowercase()
+        return Regex("^[0-9a-f]{32}$").matches(tag)
+    }
+}
+
+/**
+ * Cinemakom (patch R, docs/DOWNLOADS.md §13.27): a finish in place whose
+ * shared file isn't whole. A range's marker is the count of bytes it wrote
+ * and never leads them, so a range whose marker falls short of its size is
+ * the one to continue; when none does, the file disagrees with what was
+ * written, and only a start over is safe.
+ */
+internal object InPlaceFinish {
+    /** A range of [size] bytes and its [marker] (null: none found), read once */
+    class Range(val taskId: String, val size: Long, val marker: File?) {
+        val written: Long = marker?.takeIf { it.exists() }?.length() ?: 0L
+    }
+
+    enum class Step { RENAMED_ALREADY, RENAME, NOT_WHOLE }
+
+    /**
+     * What a finish with every range done does: [shared] gone and [outFile]
+     * whole ([total] bytes) means a run stopped after its rename, before it
+     * could say so; [shared] whole is renamed; anything else isn't whole
+     */
+    fun step(shared: File, outFile: File, total: Long): Step = when {
+        !shared.exists() && outFile.length() == total -> Step.RENAMED_ALREADY
+        shared.exists() && shared.length() == total -> Step.RENAME
+        else -> Step.NOT_WHOLE
+    }
+
+    /** The ranges to continue: those that wrote less than their size */
+    fun shortRanges(ranges: List<Range>): List<Range> = ranges.filter { it.written < it.size }
 }
