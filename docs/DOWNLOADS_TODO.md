@@ -157,17 +157,17 @@
 
 ### Partly done
 
-- [ ] **17. ColorOS's freezer stops work in the background** *(last night's #2; 2026-12-12, patch Q, DOWNLOADS.md §13.27: the engine hashes a single-part file and any part left out natively at the finish, and the run stays open until the app's verdict. Left: seen on the phone)*
+- [x] **17. ColorOS's freezer stops work in the background** *(last night's #2; 2026-12-12, patch Q, DOWNLOADS.md §13.27: the engine hashes a single-part file and any part left out natively at the finish, and the run stays open until the app's verdict. On the phone, two single-part films in the background: hashed in ~2.9 s, the verdict 100 ms later, never frozen)*
   - **Done:** nothing heavy is left after the last byte. The rename takes 0.2 s and the check reads nothing (part MD5s made while downloading, patch P), so it ends long before the freeze (~20 s after the app's network goes quiet). Proven on the 4K film.
   - **Left:** a check that still has to read is frozen with the app and stands still until it's opened (seen: 9 minutes, then 260 s in the foreground). That happens for: a file whose ETag is a plain MD5 (a single part, up to 1 GiB: read whole); a download begun on a build before patch P; ranges not on part boundaries (fewer parts than ranges: the parts across a boundary are read). Also not handled: a download paused or waiting for the network while the app is frozen.
   - **To do:** decide whether a check that must read keeps the app alive. One option: finish the parent UIDT job only after the app's verdict, so the system counts it as working. Or hash single-part files while downloading too (one range, or MD5 state carried across ranges). Measure how long a 1 GiB read takes on a weaker phone (this one: ~115–140 MB/s).
 
-- [ ] **18. A Pause the engine hasn't taken** *(last night's #7)*
+- [x] **18. A Pause the engine hasn't taken** *(last night's #7; reproduced and fixed 2026-12-12: patch S, DOWNLOADS.md §13.27)*
   - **Done:** `Downloader.pauseUnconfirmed`; the row stays paused and the reconcile asks the engine to pause again (test: "a pause the engine has not taken yet stays a pause…").
   - **Left:** not seen on the phone. The case needs the system to have stopped the download's run (the freezer, or "Task was stopped by the system") and the user to press Pause then.
   - **To do:** reproduce: a download in the background until logcat shows the parent stopped (`stopped by the system`, or force a stop with `cmd jobscheduler timeout io.github.sharon_xa.cinemakom` if that works on ColorOS), then Pause from the Downloads tab. Must see: the row stays Paused (the log: `reconcile: the pause not taken yet, asking again`), no download traffic, and Resume continues from the saved bytes.
 
-- [ ] **19. "Download paused" left beside the result** *(last night's #9, part)*
+- [x] **19. "Download paused" left beside the result** *(last night's #9, part; seen right on the phone 2026-12-12 after a user Pause and Resume, DOWNLOADS.md §13.27; a pause for the network near the end isn't run)*
   - **Done:** posting the app's verdict removes the engine's own notification for the task (`UpdateNotificationWorker`, patch H).
   - **Left:** not seen on the phone: the 4K run never paused before the verdict, so there was no "Download paused" to remove.
   - **To do:** a download that pauses for the network near its end (Wi-Fi off at ~95%, then on), or a user Pause then Resume, with the app in the background; at the verdict, `dumpsys notification --noredact` must list one notification for the film ("Downloaded"), not two.
@@ -185,6 +185,10 @@
 - [x] **22. A deleted film's space comes back late** *(found 2026-12-11; not the app's fault. 2026-12-12, the owner: left as it is)*
   - Deleting the finished 28 GB film freed its space ~2 minutes later: the system's media indexing (`media.extractor`, `com.oplus.dmp`) had it open after the app added it to the media library. The Downloads tab's "free" figure is wrong until then.
   - **To do (maybe):** nothing in the app, or re-read the free space a little later after a big delete.
+
+- [ ] **23. A system stop that isn't about the network, in the background** *(found 2026-12-12)*
+  - **Seen:** after `cmd jobscheduler timeout`, the row said "Stopped: no connection" while Wi-Fi was fine, and the app's continue 5 s later failed in the background (`Failed host lookup`: a background app without a job has no network), so the download waited ~80 s until the app was opened. Real stops are mostly the job's network constraint (then a network change continues it); a timeout or quota stop in the background would wait for the app.
+  - **To do:** decide whether a system stop should re-enqueue through the engine (a new job has network) rather than the app's own fetch, and give it its own label ("Waiting", not "no connection").
 
 ### Housekeeping
 

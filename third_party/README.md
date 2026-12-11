@@ -271,4 +271,11 @@ after its check (H). Everything else is upstream's:
      when every marker is full (the file was changed or deleted outside) do
      the file and markers go, as before. The finish's file decision is
      `InPlaceFinish.step`. JVM tests in `FinishTest`.
+  S. (Android, 2026-12-12, docs/DOWNLOADS.md §13.27) A Pause that comes
+     while the system stops a parallel run (its coroutine canceled before
+     the tester sees the Pause) pauses: `ParallelDownloadTaskRunner` overrides
+     `handlePause` to pause and stop the chunks, post their list as resume
+     data and say paused. The base answer was a failure ("paused but cannot
+     resume"), which the engine retried 2 s later, downloading under a row
+     that said Paused.
   Marked `Cinemakom`.

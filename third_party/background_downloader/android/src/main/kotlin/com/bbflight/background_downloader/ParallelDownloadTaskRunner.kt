@@ -494,6 +494,32 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
     }
 
     /**
+     * Cinemakom (patch S, docs/DOWNLOADS.md §13.27): the user's Pause came
+     * while the system was stopping this run (its coroutine canceled, so the
+     * tester never saw the Pause). The base answer is a failure ("paused but
+     * cannot resume": a parent has no file of its own), which the engine
+     * retries 2 s later, running the download again under a row that says
+     * Paused. Instead, as the tester's pause: the chunks paused and stopped,
+     * their list posted as the parent's resume data, and paused. Seen on the
+     * phone on 2026-12-12 (`cmd jobscheduler timeout`, then Pause).
+     */
+    override suspend fun handlePause(): TaskStatus = withContext(NonCancellable) {
+        BDPlugin.pausedTaskIds.remove(task.taskId)
+        val chunksSnapshot = stateMutex.withLock { chunks.toList() }
+        if (chunksSnapshot.isEmpty()) return@withContext super.handlePause()
+        pauseAllChunkTasks()
+        awaitChunksStopped()
+        postOnBackgroundChannel(
+            "resumeData",
+            task,
+            bdJson.encodeToString<List<Chunk>>(stateMutex.withLock { chunks.toList() })
+        )
+        Log.i(TAG, "Task ${task.taskId}: paused while the system stopped it")
+        taskException = null
+        TaskStatus.paused
+    }
+
+    /**
      * Cinemakom (patch M, docs/DOWNLOADS.md §13.21): stopped by the system
      * (the network gone: the job's constraint), not canceled. Keeps the
      * chunks as a failure does, so the download continues from their bytes;
