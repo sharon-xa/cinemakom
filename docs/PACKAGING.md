@@ -439,6 +439,29 @@ On this machine (NVIDIA) `nvdec`.
   and player keyboard shortcuts also work under an Arabic keyboard layout
   (`_KeyActivator` physical-key fallback).
 
+*Checked again on Flutter 3.50.2 (2026-12-09, the same PC; the whole
+Windows record is docs/DESKTOP.md §8.12):*
+- `tool/build_windows_installer.ps1` builds the release, the portable zip
+  (114 MB) and the Setup `.exe` (80 MB) with Visual Studio Build Tools
+  2026 and Inno Setup 6 (from winget). The release folder has the same
+  DLLs as before (VC++ runtime, ANGLE, Vulkan, `libmpv-2.dll`,
+  `sqlite3.dll`, `cnativeapi.dll`).
+- The Setup `.exe`, silently (`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`),
+  over the installed `2.0.0+2`: exit 0, the installed `cinemakom.exe` is
+  the new build's. Again with the installed app running: Restart Manager
+  found it, closed it (exit 0) and installed. The uninstaller wasn't run
+  (the owner's own install).
+- One instance: starting the installed app while another runs brings the
+  first to the front and the second exits (code 0). `WM_CLOSE` and Alt+F4
+  leave no process.
+- The portable zip, extracted anywhere: starts, shows its window, closes
+  with exit 0; the activity log's first line is `Cinemakom 2.0.0 (2) ·
+  desktop · Windows 11 Pro 25H2` and the folders are `AppDirs`' (Local
+  AppData).
+- `integration_test/player_engine_test.dart` and `player_test.dart` pass
+  (`d3d11va` at 4K, 1080p and 720p); the release log shows `d3d11va` and no
+  error.
+
 ### Still remaining on Windows
 - **libmpv's source (GPL), reconstructed (2026-11-25):** shinchiro's
   mpv-winbuild-cmake publishes only binaries. It builds mpv, FFmpeg and 85

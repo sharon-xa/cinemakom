@@ -79,8 +79,9 @@ def main() -> None:
                 return
             try:
                 with open(path, "rb") as f:
-                    if bytes_per_s <= 0:
-                        # sendfile may send less than asked: loop.
+                    if bytes_per_s <= 0 and hasattr(os, "sendfile"):
+                        # sendfile may send less than asked: loop. (Windows
+                        # has none: the loop below, uncapped, does it.)
                         sent = 0
                         while sent < length:
                             n = os.sendfile(
@@ -101,10 +102,17 @@ def main() -> None:
                             break
                         self.wfile.write(chunk)
                         sent += len(chunk)
+                        if bytes_per_s <= 0:
+                            continue
                         ahead = sent / bytes_per_s - (time.monotonic() - began)
                         if ahead > 0:
                             time.sleep(ahead)
-            except (BrokenPipeError, ConnectionResetError, socket.timeout):
+            except (
+                BrokenPipeError,
+                ConnectionResetError,
+                ConnectionAbortedError,
+                socket.timeout,
+            ):
                 pass  # mpv dropped the connection: a seek, or it closed.
 
     server = http.server.ThreadingHTTPServer((args.host, args.port), Handler)

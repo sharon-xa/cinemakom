@@ -380,7 +380,7 @@ class DownloadsRepository {
   void dispose() {
     _disposed = true;
     for (final c in _checks.values) {
-      c.cancel();
+      unawaited(c.cancel());
     }
     _checks.clear();
     _eventsSub?.cancel();
@@ -525,14 +525,14 @@ class DownloadsRepository {
   /// its `canceled` event doesn't delete the row (rule 1 still removes the
   /// engine's task, resume data and record).
   Future<void> _cancelTask(String id) async {
-    _stopCheck(id);
+    await _stopCheck(id);
     _internalCancelAt[id] = _elapsed();
     await _downloader.cancel(id);
   }
 
   /// [_cancelTask], keeping the task's resume data ([Downloader.stop]).
   Future<void> _stopTask(String id) async {
-    _stopCheck(id);
+    await _stopCheck(id);
     _internalCancelAt[id] = _elapsed();
     await _downloader.stop(id);
   }
@@ -2520,8 +2520,10 @@ class DownloadsRepository {
   }
 
   /// Stops checking [videoId]'s file, if it is (the row is going away or
-  /// starting over).
-  void _stopCheck(String videoId) => _checks.remove(videoId)?.cancel();
+  /// starting over). Completes once the check has closed the file: Windows
+  /// can't delete a file that is still open.
+  Future<void> _stopCheck(String videoId) async =>
+      _checks.remove(videoId)?.cancel();
 
   static String _etagKind(String? etag) {
     if (etag == null) return 'none';

@@ -271,15 +271,39 @@ void main() {
       expect(r.outcome, FileCheckOutcome.damaged);
     });
 
+    // Windows can't delete an open file: once cancel completes, the check
+    // has closed it (an isolate killed outright never would).
     test('cancel stops it: no answer, and the file can go', () async {
       final f = write(data(bigLength));
       final check = FileCheck.start(f, size: bigLength, etag: '"$bigMd5"');
-      check.cancel();
       var answered = false;
       unawaited(check.result.then((_) => answered = true));
+      await check.cancel();
+      File(f).deleteSync();
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(answered, isFalse);
+    });
+
+    test('cancel in the middle of reading closes the file', () async {
+      final f = write(data(bigLength));
+      final reading = Completer<void>();
+      final check = FileCheck.start(
+        f,
+        size: bigLength,
+        etag: '"$bigMd5"',
+        onProgress: (_) {
+          if (!reading.isCompleted) reading.complete();
+        },
+      );
+      var answered = false;
+      unawaited(check.result.then((_) => answered = true));
+      await reading.future;
+      final watch = Stopwatch()..start();
+      await check.cancel();
+      expect(watch.elapsed, lessThan(FileCheck.stopGrace));
       File(f).deleteSync();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(answered, isFalse);
     });
   });
 }

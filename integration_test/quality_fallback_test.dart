@@ -98,7 +98,22 @@ class ClipServer {
     _server.listen(_serve);
   }
 
-  Future<void> stop() => _server.close(force: true);
+  /// The clip as each response still sending has it open.
+  final _open = <RandomAccessFile>{};
+
+  /// Stops the server and closes the clip under responses cut off waiting
+  /// (they never reach their `finally`): Windows can't delete an open file.
+  Future<void> stop() async {
+    await _server.close(force: true);
+    for (final f in [..._open]) {
+      try {
+        await f.close();
+        _open.remove(f);
+      } on Object {
+        // A read still pending: the response closes it when that ends.
+      }
+    }
+  }
 
   Future<void> _serve(HttpRequest r) async {
     final height = int.tryParse(r.uri.pathSegments.first) ?? 0;
@@ -134,6 +149,7 @@ class ClipServer {
       ..headers.contentType = ContentType('video', 'mp4')
       ..contentLength = to - from + 1;
     final file = await clip.open();
+    _open.add(file);
     try {
       await file.setPosition(from);
       var left = to - from + 1;
@@ -164,7 +180,7 @@ class ClipServer {
     } on Object {
       // The player closed the connection: nothing to do.
     } finally {
-      await file.close();
+      if (_open.remove(file)) await file.close();
     }
   }
 }

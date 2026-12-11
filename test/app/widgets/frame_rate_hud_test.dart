@@ -152,6 +152,31 @@ void main() {
     expect(line, contains('gaps ms 17×23, 0 late, 2 pauses'));
   });
 
+  // Windows draws at the screen's rate: 10 s of scrolling at 300 Hz is a
+  // burst of 3,000 frames. The panel sums it up every 250 ms while it
+  // lasts; it once sorted every gap once per gap (O(n² log n)), and each
+  // update took ~240 ms on the owner's PC: the scrolling it was measuring
+  // stuttered (docs/DESKTOP.md §8.13).
+  testWidgets('a long burst at 300 Hz stays cheap to sum up', (tester) async {
+    await _pump(tester, show: true);
+    _mover.currentState!.moving = true;
+    var slowest = Duration.zero;
+    final watch = Stopwatch();
+    for (var i = 0; i < 3000; i++) {
+      watch
+        ..reset()
+        ..start();
+      await _frames(tester, 1, gap: const Duration(microseconds: 3333));
+      watch.stop();
+      if (watch.elapsed > slowest) slowest = watch.elapsed;
+    }
+    _mover.currentState!.moving = false;
+    await tester.pump(const Duration(seconds: 2));
+    expect(_perfLines.single, contains('300.0 fps'));
+    // Here: ~7 ms a frame now, ~135 ms before (the owner's PC: ~240).
+    expect(slowest, lessThan(const Duration(milliseconds: 50)));
+  });
+
   testWidgets('a lone frame (its own update) is no burst: nothing changes', (
     tester,
   ) async {

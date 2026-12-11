@@ -120,7 +120,9 @@ class _DigestSink implements Sink<Digest> {
 }
 
 /// Checks [path] here, on this isolate: use [FileCheck.start] from the app.
-/// [onProgress] gets the fraction read, now and then.
+/// [onProgress] gets the fraction read, now and then. When [stopped] says
+/// so, between two reads, it stops: the file is closed and the answer is
+/// [FileCheckOutcome.unverifiable], `canceled`.
 Future<FileCheckResult> checkFileNow(
   String path, {
   required int? size,
@@ -128,6 +130,7 @@ Future<FileCheckResult> checkFileNow(
   String? md5b64,
   List<int> partSizes = cdnPartSizes,
   void Function(double fraction)? onProgress,
+  bool Function()? stopped,
 }) async {
   final watch = Stopwatch()..start();
   FileCheckResult done(FileCheckOutcome o, String how) =>
@@ -169,6 +172,9 @@ Future<FileCheckResult> checkFileNow(
     var read = 0;
     var reported = 0;
     while (true) {
+      if (stopped?.call() ?? false) {
+        return done(FileCheckOutcome.unverifiable, 'canceled');
+      }
       final n = await raf.readInto(buffer);
       if (n == 0) break;
       var at = 0;
@@ -228,16 +234,22 @@ Future<FileCheckResult> checkFileNow(
 /// A check running on its own isolate.
 class FileCheck {
   /// A check that gives [result] (tests); [start] runs a real one.
-  FileCheck(this.result, [void Function()? cancel])
+  FileCheck(this.result, [FutureOr<void> Function()? cancel])
     : _cancel = cancel ?? (() {});
 
   /// The outcome; never throws (a problem running the check is reported
   /// as [FileCheckOutcome.unverifiable], never as damaged).
   final Future<FileCheckResult> result;
-  final void Function() _cancel;
+  final FutureOr<void> Function() _cancel;
 
-  /// Stops reading at once; [result] then never completes.
-  void cancel() => _cancel();
+  /// Stops reading; [result] then never completes. Completes once the
+  /// file is closed: on Windows a file that is still open can't be deleted
+  /// or moved, so wait for it before touching the file.
+  Future<void> cancel() async => _cancel();
+
+  /// How long [cancel] waits for the check to close the file before it
+  /// kills the isolate (which leaves the file open until the app exits).
+  static const stopGrace = Duration(seconds: 2);
 
   /// Starts checking [path] on a new isolate.
   static FileCheck start(
@@ -248,17 +260,36 @@ class FileCheck {
     void Function(double fraction)? onProgress,
   }) {
     final out = Completer<FileCheckResult>();
+    final exited = Completer<void>();
     final port = ReceivePort();
     Isolate? isolate;
+    SendPort? control;
     var canceled = false;
     port.listen((message) {
-      if (message is double) {
+      if (message is SendPort) {
+        control = message;
+        if (canceled) message.send(true);
+      } else if (message == null) {
+        // The isolate ended (onExit): its file is closed.
+        port.close();
+        if (!exited.isCompleted) exited.complete();
+        if (!out.isCompleted && !canceled) {
+          // It ended without an answer (an error inside).
+          out.complete(
+            const FileCheckResult(
+              FileCheckOutcome.unverifiable,
+              'check failed',
+            ),
+          );
+        }
+      } else if (canceled) {
+        // Nothing more is reported after a cancel.
+      } else if (message is double) {
         onProgress?.call(message);
       } else if (message is List &&
           message.length == 3 &&
           message[0] is int &&
           !out.isCompleted) {
-        port.close();
         out.complete(
           FileCheckResult(
             FileCheckOutcome.values[message[0] as int],
@@ -266,64 +297,73 @@ class FileCheck {
             took: Duration(microseconds: message[2] as int),
           ),
         );
-      } else if (message == null && !out.isCompleted) {
-        // The isolate ended without an answer (an error inside).
-        port.close();
-        out.complete(
-          const FileCheckResult(FileCheckOutcome.unverifiable, 'check failed'),
-        );
       }
     });
     unawaited(
       Isolate.spawn(
-            _run,
-            (port.sendPort, path, size, etag, md5b64),
-            onExit: port.sendPort,
-            onError: port.sendPort,
-            errorsAreFatal: true,
-          )
-          .then((i) {
-            isolate = i;
-            if (canceled) i.kill(priority: Isolate.immediate);
-          })
-          .catchError((Object _) {
-            if (!out.isCompleted) {
-              port.close();
-              out.complete(
-                const FileCheckResult(
-                  FileCheckOutcome.unverifiable,
-                  'check failed to start',
-                ),
-              );
-            }
-          }),
+        _run,
+        (port.sendPort, path, size, etag, md5b64),
+        onExit: port.sendPort,
+        onError: port.sendPort,
+        errorsAreFatal: true,
+      ).then<void>((i) => isolate = i).catchError((Object _) {
+        port.close();
+        if (!exited.isCompleted) exited.complete();
+        if (!out.isCompleted && !canceled) {
+          out.complete(
+            const FileCheckResult(
+              FileCheckOutcome.unverifiable,
+              'check failed to start',
+            ),
+          );
+        }
+      }),
     );
-    return FileCheck(out.future, () {
-      canceled = true;
-      isolate?.kill(priority: Isolate.immediate);
-      port.close();
+    return FileCheck(out.future, () async {
+      if (!canceled) {
+        canceled = true;
+        // Asked, not killed: killed, the isolate would leave the file open
+        // (`finally` never runs), and Windows can't delete an open file.
+        control?.send(true);
+      }
+      await exited.future.timeout(
+        FileCheck.stopGrace,
+        onTimeout: () {
+          isolate?.kill(priority: Isolate.immediate);
+          port.close();
+          if (!exited.isCompleted) exited.complete();
+        },
+      );
     });
   }
 }
 
 Future<void> _run((SendPort, String, int?, String?, String?) args) async {
   final (port, path, size, etag, md5b64) = args;
-  final r = await checkFileNow(
-    path,
-    size: size,
-    etag: etag,
-    md5b64: md5b64,
-    onProgress: port.send,
-  );
-  port.send([r.outcome.index, r.how, r.took.inMicroseconds]);
+  final control = ReceivePort();
+  var stop = false;
+  control.listen((_) => stop = true);
+  port.send(control.sendPort);
+  try {
+    final r = await checkFileNow(
+      path,
+      size: size,
+      etag: etag,
+      md5b64: md5b64,
+      onProgress: port.send,
+      stopped: () => stop,
+    );
+    if (!stop) port.send([r.outcome.index, r.how, r.took.inMicroseconds]);
+  } finally {
+    control.close();
+  }
 }
 
 /// Starts a check of a finished download: [FileCheck.start], or a fake.
-typedef StartFileCheck =
-    FileCheck Function(
-      String path, {
-      required int? size,
-      required String? etag,
-      String? md5b64,
-      void Function(double fraction)? onProgress,
-    });
+typedef StartFileCheck = FileCheck Function(
+  String path, {
+  required int? size,
+  required String? etag,
+  String? md5b64,
+  void Function(double fraction)? onProgress,
+});

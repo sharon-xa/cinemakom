@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show clampDouble;
@@ -42,6 +43,11 @@ class SmoothWheel extends StatefulWidget {
   /// A glide lasts this many times the recent time between notches
   /// (Firefox's `durationToIntervalRatio`, 200 %).
   static const intervalRatio = 2.0;
+
+  /// Off with `CINEMAKOM_SMOOTH_WHEEL=0` in the environment: the wheel then
+  /// jumps a notch at a time, as Flutter does, for comparing the two in one
+  /// build (docs/DESKTOP.md §8.13).
+  static final enabled = Platform.environment['CINEMAKOM_SMOOTH_WHEEL'] != '0';
 
   @override
   State<SmoothWheel> createState() => _SmoothWheelState();
@@ -128,13 +134,15 @@ class _SmoothWheelState extends State<SmoothWheel> {
   }
 
   @override
-  Widget build(BuildContext context) => Listener(
-    onPointerSignal: _onSignal,
-    child: NotificationListener<ScrollUpdateNotification>(
-      onNotification: _onScroll,
-      child: widget.child,
-    ),
-  );
+  Widget build(BuildContext context) => !SmoothWheel.enabled
+      ? widget.child
+      : Listener(
+          onPointerSignal: _onSignal,
+          child: NotificationListener<ScrollUpdateNotification>(
+            onNotification: _onScroll,
+            child: widget.child,
+          ),
+        );
 }
 
 /// One list's glide: a curve in time from where it was shown to [target].

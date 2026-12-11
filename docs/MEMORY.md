@@ -357,6 +357,8 @@ Close the milestone:
 
   No fix is Windows-specific: fixes 1 and 4 are glibc's, and Windows' heap gives the memory back without them.
 
+  *Windows on Flutter 3.50.2 (2026-12-09, the same PC; docs/DESKTOP.md §8.12), cycle only (browse and long not rerun: nothing in them changed on Windows but Flutter).* Release build of `memory_test.dart` `cycle`, run by itself as §4.1 says (`build/memory/win3502/windows-cycle.json`): **T1 +28 MB, pass** (RSS +60); **T2 +11 MB, pass** (RSS +11); RSS 158 MB at start, 606–628 playing, 212–231 after each close; 1 frame dropped in 10 minutes of 4K (video #7), no late frame, no stall. The same run as a profile build under `flutter drive` read T2 +34 (`windows-cycle-profile-drive.json`): the VM service's own memory, not the app's; judge desktop T1/T2 on the release build only.
+
 - [ ] The owner checks on the Omarchy laptop: the app's memory drops after closing a 4K video
 - [ ] The owner checks on the phone and the TV *(the TV done, 2026-11-30: "the TV is good now", release `v2.0.0-47-g771a331`; the phone still to check)*
 - [ ] PLAYER.md and TV.md updated with any changed buffer or cache size, and their reasons *(TV.md has fix 5's cap, item 7's and item 8's loading rules, 2026-11-30; the phone's still to come)*

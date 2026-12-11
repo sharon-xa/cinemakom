@@ -152,7 +152,7 @@ Most of this already passed in development (docs/DOWNLOADS.md §13.12, §13.14).
 Never run on Windows yet: the join (the first range renamed over the destination, which Windows only allows after deleting it) and the `.chunk` files showing in Explorer while they download (cosmetic, for the owner's review).
 
 **Automatic** (on the Windows machine; the stand-in and proxy need Python there, or run them on this PC and point the tests at it):
-- [ ] W-1 `fvm flutter test` green.
+- [x] W-1 `fvm flutter test` green. *(2026-12-09: all 1584 pass after the Windows fix `d6c78e0`, docs/DESKTOP.md §8.12)*
 - [ ] W-2 `integration_test/downloads_test.dart -d windows`, 4 ranges and 1.
 - [ ] W-3 `integration_test/downloads_recovery_test.dart -d windows`, 4 and 1.
 - [ ] W-4 `integration_test/downloads_ranges_test.dart -d windows` with the stand-in: all three cases (DOWNLOADS.md §13.8 item 11).

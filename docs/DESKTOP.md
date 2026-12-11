@@ -1,6 +1,6 @@
 # Desktop: making the app feel native with a mouse and keyboard
 
-> **Status (2026-12-01):** K0–K2 done on Linux (§8): the hand cursor and the §4 looks on every clickable thing, no ripple on desktop, our own desktop rail; the owner OK'd them on the AppImage. **K3 built** (§8.4): row arrows and mouse drag, the mouse's back button, reading widths on wide windows; waiting for the owner's check on the laptop. **K4 built** (§8.5): the standard keys, Tab from the rail on every screen, the focus ring for the keyboard only. **K5 built** (§8.6): the window remembered (checked on KDE Wayland, X11 and Hyprland), right-click menus, the player's controls in the §4 looks; waiting for the owner's check. **Windows checked by hand** (§8.8: K2–K5 in English and Arabic, at 100 % and 150 %, two monitors, F5 and Ctrl+R; the suite and CI pass; the minimum size and the placement after a scale change fixed there). **K6:** the frame times under a mouse are recorded (§8.7: nothing over budget on this PC or the laptop). **The top bar** (2026-12-08, §8.10) replaced the rail: the same looks, Tab starts at the bar. **The mouse wheel glides** (2026-12-08, §8.11): 150–200 ms glides, every frame moves; Settings → Help → Frame rate on screen shows the fps; Flutter's Linux engine caps the app at 60 fps (the owner's decision, open, §8.11). **Left:** the owner's check on this PC, the laptop and Windows; then this plan is done. Tick each box as it's done, with the date. **Read this before changing hover, cursors, clicks, scrolling, shortcuts or the window on Linux and Windows.**
+> **Status (2026-12-01):** K0–K2 done on Linux (§8): the hand cursor and the §4 looks on every clickable thing, no ripple on desktop, our own desktop rail; the owner OK'd them on the AppImage. **K3 built** (§8.4): row arrows and mouse drag, the mouse's back button, reading widths on wide windows; waiting for the owner's check on the laptop. **K4 built** (§8.5): the standard keys, Tab from the rail on every screen, the focus ring for the keyboard only. **K5 built** (§8.6): the window remembered (checked on KDE Wayland, X11 and Hyprland), right-click menus, the player's controls in the §4 looks; waiting for the owner's check. **Windows checked by hand** (§8.8: K2–K5 in English and Arabic, at 100 % and 150 %, two monitors, F5 and Ctrl+R; the suite and CI pass; the minimum size and the placement after a scale change fixed there). **K6:** the frame times under a mouse are recorded (§8.7: nothing over budget on this PC or the laptop). **The top bar** (2026-12-08, §8.10) replaced the rail: the same looks, Tab starts at the bar. **The mouse wheel glides** (2026-12-08, §8.11): 150–200 ms glides, every frame moves; Settings → Help → Frame rate on screen shows the fps; Flutter's Linux engine caps the app at 60 fps (the owner's decision, open, §8.11). **Windows on Flutter 3.50.2 tested** (2026-12-09, §8.12: the test record; two Windows bugs found and fixed; the app draws at the main monitor's rate wherever its window is). **The frame-rate panel stuttered long scrolls on Windows** (2026-12-10, §8.13): fixed; `CINEMAKOM_SMOOTH_WHEEL=0` turns the glide off for comparing. **Left:** the owner's check on this PC, the laptop and Windows; then this plan is done. Tick each box as it's done, with the date. **Read this before changing hover, cursors, clicks, scrolling, shortcuts or the window on Linux and Windows.**
 
 The goal: **on Linux and Windows, Cinemakom feels like a desktop app, not a phone app in a window.** Everything you can click shows the hand pointer and reacts to hover. A click doesn't throw a phone ripple. Rows of posters scroll with a mouse. The keyboard shortcuts are the ones browsers and desktop apps use. On a wide monitor, lines of text don't run across the whole screen. The window opens where you left it.
 
@@ -362,9 +362,83 @@ So on Linux the app draws every frame Flutter's 60 Hz timer gives it. What is le
 **Where it stands (2026-12-08, `5e77d69`, the AppImage `v2.0.0-182-g5e77d69` on this PC and the laptop, the panel on in both).** Left:
 - [ ] The owner's check of the 150–200 ms glide on this PC and the laptop, with the panel.
 - [ ] **The owner's decision on Flutter's 60 Hz timer on Linux**: accept it, or build our own engine (`libflutter_linux_gtk.so` with a `vsync_callback` timed by the screen, shipped in the AppImage and redone at each Flutter upgrade). Recommended: decide after the owner's check. At each Flutter upgrade, look whether the Linux embedder has gained a vsync of its own (`shell/platform/linux`: still `VsyncWaiterFallback` in 3.50.2).
-- [ ] Windows: the same glide there (Flutter's Windows embedder times frames from the compositor, so it should draw at the screen's rate); try it with the panel on when the Windows PC is on.
-- [ ] The desktop frame times (§8.7) under the 150–200 ms glide.
+- [x] Windows: the same glide there, with the panel on: it draws at the screen's rate (300 fps on the 300 Hz main monitor), with the caveat in §8.12 (a window on another monitor draws at the main monitor's rate) *(2026-12-09)*
+- [ ] The desktop frame times (§8.7) under the 150–200 ms glide. *Windows done (2026-12-09, §8.12): nothing over budget.* Linux left.
 
+
+### 8.12 Windows on Flutter 3.50.2: the test record (2026-12-09)
+
+Everything changed since §8.8 (Flutter 3.47.9 → 3.50.2, window_manager 0.7.2 and nativeapi 0.6.3, the top bar, the gliding wheel, the frame-rate panel, the quality fallback, the downloads' phase 2) had never run on Windows. **This is the record of what was run, so a later pass only repeats what changed since.** The owner's PC, at the PC itself (not over SSH): Windows 11 Pro 25H2, Ryzen 5 9600X, RTX 5070; the main monitor 1920 × 1080 at **300 Hz**, a second one 2560 × 1440 at **240 Hz** to its left, both at 100 %; sound to the main monitor's speakers (NVIDIA HDMI/DP audio). Branch `windows-flutter-update-testing` from `427a3a9`. Input through `tool/windows_input.ps1` run locally (real SendInput mouse and keys, screenshots, the cursor's shape, window rectangles). Not run, by the owner's choice: the downloads test plan (docs/DOWNLOADS_TEST_PLAN.md) and the download integration tests.
+
+**Before running anything on Windows:** the integration tests and the perf and memory builds use the app's real folders (`%LOCALAPPDATA%\io.github.sharon_xa\Cinemakom` and `%APPDATA%\io.github.sharon_xa\Cinemakom`): copy them aside first and put them back after. They add to the library (Continue watching) and the window placement.
+
+| Check | How | Result |
+|---|---|---|
+| Analyze | `fvm flutter analyze` | clean |
+| The whole suite | `fvm flutter test` | first run 1582 passed, **2 failed: a real Windows bug** (below), fixed `d6c78e0`; then all 1584 pass |
+| Player engine | `integration_test/player_engine_test.dart -d windows` | 3 passed; `d3d11va` 4K, 1080p, 720p |
+| Player end to end | `integration_test/player_test.dart -d windows` | 2 passed |
+| mpv races, offline | `integration_test/media_kit_engine_test.dart -d windows` (ffmpeg from scoop) | 104 passed |
+| Quality fallback | `integration_test/quality_fallback_test.dart -d windows` | 4 passed; its teardown failed on Windows (the test's server held its clip open), fixed `6d88bb6` |
+| Screenshots | `integration_test/screenshots_test.dart -d windows` | 21 passed; the PNGs (top bar, hero beside the banner, 4K player with styled Arabic subtitles) look right |
+| Frame times under a real mouse (§8.7) | `fvm flutter drive --profile -d windows --driver=test_driver/perf_driver.dart --target=integration_test/desktop_perf_test.dart` | nothing over budget, table below |
+| Memory, 10 × 4K | release build of `memory_test.dart` `cycle`, run by itself (docs/MEMORY.md §4.1) | T1 +28 MB, T2 +11 MB: pass (docs/MEMORY.md) |
+| Picture against sound, cadence | `tool/av_sync.py` on the perf-test build and plain mpv | in sync, as plain mpv (docs/PLAYER_PERF.md V5) |
+| Release, zip, installer | `tool/build_windows_installer.ps1` (Inno Setup 6 from winget) | built; checks in docs/PACKAGING.md §4 |
+
+**Frame times (`desktop_perf_test`, profile, live API, the window maximised on the 240 Hz monitor).** The driver judges against 60 Hz: nothing over. The app draws at 300 fps there (3.3 ms a frame, the finding below); the p99s fit that too, except the Home wheel's raster:
+
+| Scenario | UI p99 / max (ms) | raster p99 / max (ms) |
+|---|---|---|
+| Home wheel, pointer in the gutter | 2.6 / 3.0 | 4.5 / 5.1 |
+| Home wheel, pointer over the posters | 2.0 / 3.1 | 2.0 / 2.3 |
+| A row swept with the pointer | 0.5 / 1.0 | 1.1 / 1.5 |
+| The row's arrows | 0.3 / 1.1 | 1.2 / 1.4 |
+| Right-click menus | 0.3 / 0.9 | 1.1 / 1.7 |
+| Featured grid, wheel, over the posters | 3.0 / 4.4 | 1.5 / 4.4 |
+
+**Checked by hand (the release build, the owner's real settings and library):**
+- **Start:** opens maximised on the 2560 monitor where it was saved, the whole window drawn (Flutter 3.50.0's quarter-window bug is Linux-only). Alt+F4: no process left.
+- **Cursors** (read from Windows): the hand on the tabs, the gear, Play, a poster and a Continue card; the text cursor in the search field; the arrow on empty space and over the playing video.
+- **Hover:** a tab's cream label on `booth`; a poster's ring and gold title. A row that fits the window shows no arrow (Home's rows hold about 12 posters: on a 1920 or 2560 window they all fit).
+- **Keys:** Ctrl+F then typing shows results; Esc leaves the field; Ctrl+3 is Library; Ctrl+1, then Tab twice rings the Library tab; a click hides the ring. A click opens a title; the mouse's back button (XBUTTON1) comes back to Home with its scroll kept.
+- **Right-click** on a poster: the menu at the pointer; Esc closes it.
+- **The player:** the hero's Play opens 4K (`d3d11va` in the log); `F` fills the monitor without a title bar; Space pauses; → jumps 10 s; Esc leaves full screen (back to maximised), Esc again leaves the player.
+- **Arabic** (switched live in Settings, on the 1920 monitor): the bar, Settings and the rows mirror, "See all" at the left; a poster's menu opens leftwards with its top-right corner at the pointer; in a narrower window the row's arrow is at the left end, pages the row, then the back arrow shows at the right.
+- **The Arabic keyboard layout** (Arabic (Iraq), Alt+Shift on the app's window): Ctrl+F, then Arabic typed with real keys goes into the field and finds titles; Esc; Ctrl+3; Ctrl+1; Shift+L (`/` on that layout) opens Search with the text selected.
+- **The window:** restored from maximised it comes back at its saved restored size; dragged by its corner it stops at 816 × 599 outside (800 × 560 dp inside, as §8.8); dragged larger, Windows snaps it to the full height near the screen's bottom edge (Windows' own snap); closed with Alt+F4 and opened again, the same rectangle (1084 × 1087 at 841, 0).
+- **The frame-rate panel** (Settings → Help): logs each burst, the wheel's events matched to it.
+
+**Bugs found and fixed:**
+- **Deleting a download while it shows "Checking" left the video on disk** (`d6c78e0`; Windows only). Cancelling a check killed its isolate at once, so the file it was reading stayed open, and Windows can't delete an open file: the row went, the multi-gigabyte file stayed (the delete's error was taken for "already gone"). A cancel now asks the check to stop between two reads and waits until the file is closed (2 s at most, then the old kill); the repository waits for it before deleting or restarting. Found by `file_check_test.dart`, which now checks a cancel mid-read too.
+- **`quality_fallback_test`'s teardown** (`6d88bb6`): its little HTTP server left the clip open under responses cut off by its forced close; Windows refused to delete the temp folder. Test-only.
+- **`tool/serve_video.py` sent nothing on Windows** (no `os.sendfile` there): it now falls back to a read loop. Also on Windows: Python's server binds a port another one already holds (`SO_REUSEADDR`), so stop an old server before starting a new one.
+
+**A finding, not fixed (Flutter's Windows embedder):** the app draws at the **main** monitor's refresh rate wherever its window is. On the 240 Hz monitor the panel reads "300 fps · screen 240 Hz" (frames 3.3 ms apart); on the 300 Hz main monitor, 300 fps. Nothing is late or skipped, and the video's cadence on that monitor is within a refresh of plain mpv's (docs/PLAYER_PERF.md V5), so nothing visible came of it here. It would matter with a 60 Hz monitor beside a faster main one: not tried (no such pair here).
+
+**Not repeated this time** (done on 3.47.9 in §8.8, nothing in them changed since but Flutter and window_manager): 150 % scaling, a monitor switched off with the window on it, F5 and Ctrl+R on a failed page (needs the failing proxy build), the hero's bulbs and the player's control hovers, CI's Windows job (run once at the end of the branch, the owner's rule). The TV UI isn't for Windows.
+
+### 8.13 The frame-rate panel made the scrolling it measured stutter (2026-12-10, Windows)
+
+**What happened.** With the panel on (Settings → Help → Frame rate on screen), a long scroll on Windows stuttered: the list stood still for about a quarter of a second, then jumped 150–250 px. The panel was the cause. On Windows the app draws at the screen's rate (§8.12), so 10 s of scrolling at 300 Hz is a burst of 3,000 frames. The panel sums up the running burst every 250 ms, and the sum sorted every gap again for each gap (`late` called `typicalGap`, which sorted a copy each time): O(n² log n). A trace of the profile app (`tool/ui_trace.py`: VM timeline, CPU samples) showed 9 frames of 98–240 ms in one scroll, each spent almost entirely in `FrameRateHud`'s build sorting doubles. On Linux it never showed, because there the app draws at most 60 frames a second (§8.11), so bursts stay small.
+
+**The fix.** The sum sorts once (`late final`), and the wheel events are a list, not a lazy filter read by index. Test: `frame_rate_hud_test.dart`, "a long burst at 300 Hz stays cheap to sum up" (3,000 frames at 3.3 ms: the slowest frame took 140 ms before the fix, about 7 ms after; it fails above 50 ms).
+
+**`CINEMAKOM_SMOOTH_WHEEL=0`** in the environment turns the glide off (`SmoothWheel.enabled`): the wheel jumps a notch at a time, as Flutter does by itself. It lets one build be compared with and without the glide.
+
+**Measured on the owner's PC** (release builds, the window maximised on the 240 Hz monitor, Home, 150 notches sent through SendInput about 125 ms apart). The screen was captured at every refresh (Desktop Duplication, `dxcam`), and each refresh's movement was found by phase correlation (`tool/screen_motion_win.py`; `tool/screen_motion.py` does the same from a recording on Linux):
+
+| Build | refreshes captured | still mid-scroll | largest step | step change / mean | lurches |
+|---|---|---|---|---|---|
+| before the fix, panel on | 2,619 | the scroll broken into 7 pieces by stalls | **247 px** | 0.8–1.9 | **29** |
+| before the fix, panel off | 4,284 | 4 % | 13 px | 0.35 | 0 |
+| **the fix, panel on** | 4,258 | **2 %** | **13 px** | **0.26** | **0** |
+| the fix, glide off (`CINEMAKOM_SMOOTH_WHEEL=0`) | 113 moves of 100 px in 2,279 refreshes | 95 % (the list stands still between notches) | 100 px | n/a | n/a |
+
+(A lurch: a refresh that moved more than twice the one before plus 4 px. Step change: the mean change in pixels moved from one refresh to the next, over the mean.) With the fix, the panel costs nothing visible: the glide with the panel on is as smooth as before with it off. The panel's own line for that run: 305.5 fps on the 240 Hz screen (§8.12's finding: the main monitor's 300 Hz), 7 late frames of 2,373. Without the glide, each notch is one frame on its own, and the panel doesn't count a lone frame as a burst, so it logs nothing: it can't rate jump scrolling. Only the screen capture shows it: 100 px at once, then nothing until the next notch.
+
+- [x] The panel's sum cheap at any burst length *(2026-12-10)*
+- [x] The owner's check on Windows of the release build (`ec33124`, the installer), the panel on: "scrolling feels smooth now" *(2026-12-10)*
 
 ## 9. Risks
 

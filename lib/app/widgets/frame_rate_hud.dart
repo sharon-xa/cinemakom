@@ -81,7 +81,7 @@ class _Summary {
   _Summary(
     List<_Frame> frames,
     Iterable<_Work> work,
-    Iterable<_Wheel> wheel,
+    List<_Wheel> wheel,
     this.refreshRate,
   ) : count = frames.length,
       seconds = (frames.last.at - frames.first.at) / 1e6,
@@ -101,8 +101,8 @@ class _Summary {
           : wheel.map((w) => w.delta.abs()).reduce((a, b) => a + b) /
                 wheel.length,
       wheelGaps = [
-        for (final (i, w) in wheel.indexed.skip(1))
-          (w.at - wheel.elementAt(i - 1).at).inMicroseconds / 1000,
+        for (var i = 1; i < wheel.length; i++)
+          (wheel[i].at - wheel[i - 1].at).inMicroseconds / 1000,
       ]..sort();
 
   final int count;
@@ -127,14 +127,21 @@ class _Summary {
     return ms > 0 ? gaps.length * 1000 / ms : 0;
   }
 
-  List<double> get _sorted => [...gaps]..sort();
+  /// Sorted once: the panel reads these on every rebuild, and a long burst
+  /// at a high refresh rate has thousands of gaps (300 Hz: 3,000 in 10 s).
+  late final List<double> _sorted = [...gaps]..sort();
 
-  double get typicalGap => gaps.isEmpty ? 0 : _sorted[_sorted.length ~/ 2];
+  late final double typicalGap = gaps.isEmpty
+      ? 0
+      : _sorted[_sorted.length ~/ 2];
 
-  double get longestGap => gaps.isEmpty ? 0 : _sorted.last;
+  late final double longestGap = gaps.isEmpty ? 0 : _sorted.last;
 
   /// Frames that came more than half a frame late.
-  int get late => gaps.where((g) => g > typicalGap * 1.5).length;
+  late final int late = () {
+    final limit = typicalGap * 1.5;
+    return gaps.where((g) => g > limit).length;
+  }();
 
   double get typicalWheelGap =>
       wheelGaps.isEmpty ? 0 : wheelGaps[wheelGaps.length ~/ 2];
@@ -281,9 +288,11 @@ class _FrameRateHudState extends State<FrameRateHud> {
     return _Summary(
       frames,
       _work.where((w) => w.vsync >= from - frame && w.vsync <= to + frame),
-      _wheel.where(
-        (w) => w.arrived >= from - _pause.inMicroseconds && w.arrived <= to,
-      ),
+      _wheel
+          .where(
+            (w) => w.arrived >= from - _pause.inMicroseconds && w.arrived <= to,
+          )
+          .toList(),
       _refreshRate,
     );
   }
