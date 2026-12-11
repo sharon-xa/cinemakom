@@ -156,7 +156,7 @@
 
 ### Partly done
 
-- [ ] **17. ColorOS's freezer stops work in the background** *(last night's #2)*
+- [ ] **17. ColorOS's freezer stops work in the background** *(last night's #2; 2026-12-12, patch Q, DOWNLOADS.md §13.27: the engine hashes a single-part file and any part left out natively at the finish, and the run stays open until the app's verdict. Left: seen on the phone)*
   - **Done:** nothing heavy is left after the last byte. The rename takes 0.2 s and the check reads nothing (part MD5s made while downloading, patch P), so it ends long before the freeze (~20 s after the app's network goes quiet). Proven on the 4K film.
   - **Left:** a check that still has to read is frozen with the app and stands still until it's opened (seen: 9 minutes, then 260 s in the foreground). That happens for: a file whose ETag is a plain MD5 (a single part, up to 1 GiB: read whole); a download begun on a build before patch P; ranges not on part boundaries (fewer parts than ranges: the parts across a boundary are read). Also not handled: a download paused or waiting for the network while the app is frozen.
   - **To do:** decide whether a check that must read keeps the app alive. One option: finish the parent UIDT job only after the app's verdict, so the system counts it as working. Or hash single-part files while downloading too (one range, or MD5 state carried across ranges). Measure how long a 1 GiB read takes on a weaker phone (this one: ~115–140 MB/s).
@@ -171,17 +171,17 @@
   - **Left:** not seen on the phone: the 4K run never paused before the verdict, so there was no "Download paused" to remove.
   - **To do:** a download that pauses for the network near its end (Wi-Fi off at ~95%, then on), or a user Pause then Resume, with the app in the background; at the verdict, `dumpsys notification --noredact` must list one notification for the film ("Downloaded"), not two.
 
-- [ ] **20. A resume that finds every range finished** *(last night's #3)*
+- [x] **20. A resume that finds every range finished** *(last night's #3; 2026-12-12: JVM tests of the finish's decision, `InPlaceFinish.step` in `FinishTest`: renamed already, rename, not whole. The resume's control flow itself isn't run by them, DOWNLOADS.md §13.27)*
   - **Done:** the resume goes straight to the finish (`ParallelDownloadTaskRunner`, "every range done, finishing"), and there's no join left to hang.
   - **Left:** not run on the phone (the kill test resumed with ranges still running).
   - **To do:** kill the app (`am force-stop`) between the last range's "Successfully downloaded … in place" and "in place, renamed" (hard by hand: the gap is ~0.2 s), or test it in the engine's JVM tests by faking the chunk states.
 
-- [ ] **21. The in-place finish deletes a file that isn't whole** *(last night's #4, part)*
+- [x] **21. The in-place finish deletes a file that isn't whole** *(last night's #4, part; 2026-12-12, the owner's choice, patch R, DOWNLOADS.md §13.27: ranges whose markers fall short are continued from their bytes, the file kept; deleted only when every marker is full. JVM tests; not reproducible on the phone)*
   - **Done:** the join, its blocking copy and its deletion of every range file are gone.
   - **Left:** `finishInPlace` deletes the shared file and the markers and fails when the file's length isn't the full size. With every range reporting done that shouldn't happen, but if it does (a range's bookkeeping wrong), the saved bytes go with it.
   - **To do:** decide whether that case should keep the file and fall back to resuming the ranges from their markers instead of deleting.
 
-- [ ] **22. A deleted film's space comes back late** *(found 2026-12-11; not the app's fault)*
+- [x] **22. A deleted film's space comes back late** *(found 2026-12-11; not the app's fault. 2026-12-12, the owner: left as it is)*
   - Deleting the finished 28 GB film freed its space ~2 minutes later: the system's media indexing (`media.extractor`, `com.oplus.dmp`) had it open after the app added it to the media library. The Downloads tab's "free" figure is wrong until then.
   - **To do (maybe):** nothing in the app, or re-read the free space a little later after a big delete.
 
