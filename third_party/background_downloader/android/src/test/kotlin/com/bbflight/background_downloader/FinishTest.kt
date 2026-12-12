@@ -202,3 +202,19 @@ class FinishTest {
         assertTrue(InPlaceFinish.shortRanges(ranges).isEmpty())
     }
 }
+
+/** Cinemakom (patch T, docs/DOWNLOADS.md §13.29): a UIDT job's re-runs */
+class UidtReRunTest {
+    @Test
+    fun `a first run, a new enqueue, and a job from before patch T all run`() {
+        assertTrue(!UidtReRuns.isReRun(null, "a"))
+        assertTrue(!UidtReRuns.isReRun("a", "b"))
+        assertTrue(!UidtReRuns.isReRun("a", null))
+        assertTrue(!UidtReRuns.isReRun(null, null))
+    }
+
+    @Test
+    fun `the same job run again is a re-run`() {
+        assertTrue(UidtReRuns.isReRun("a", "a"))
+    }
+}

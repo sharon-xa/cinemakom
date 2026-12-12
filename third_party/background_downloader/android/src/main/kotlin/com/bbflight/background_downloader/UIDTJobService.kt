@@ -44,6 +44,22 @@ class UIDTJobService : JobService() {
             return false
         }
 
+        // Cinemakom (patch T, docs/DOWNLOADS.md §13.29): JobScheduler runs a
+        // job again that it didn't see finish (the app updated or killed
+        // mid-run), with the extras of its first run: a download in ranges
+        // would start from 0 beside the bytes its ranges saved. The app
+        // continues it from them on its next start, as patch N skips
+        // WorkManager's re-runs of a parent
+        if (jobContext.task.taskType == "ParallelDownloadTask" &&
+            UidtReRuns.isReRun(this, jobContext.task.taskId, extras.getString(UidtReRuns.keyRunToken))
+        ) {
+            Log.i(
+                TaskRunner.TAG,
+                "Skipping JobScheduler re-run of taskId ${jobContext.task.taskId}: the app continues it from its chunks"
+            )
+            return false
+        }
+
         // Determine runner based on task type.
         val runner = when (jobContext.task.taskType) {
             "DownloadTask" -> DownloadTaskRunner(jobContext)
@@ -238,4 +254,29 @@ class UIDTJobService : JobService() {
             }
         }
     }
+}
+
+/**
+ * Cinemakom (patch T, docs/DOWNLOADS.md §13.29): which UIDT job runs are
+ * JobScheduler's re-runs of a job. Every scheduled job carries a new token
+ * ([keyRunToken]); the token of a task's run that started is kept, so a run
+ * with the same token again is the same job run again, never a new enqueue.
+ */
+internal object UidtReRuns {
+    const val keyRunToken = "com.bbflight.background_downloader.uidtRunToken"
+    private const val keyStartedPrefix = "com.bbflight.background_downloader.uidtStarted."
+
+    /** Whether [token]'s run of [taskId] started before; records it if not */
+    fun isReRun(context: Context, taskId: String, token: String?): Boolean {
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+        val key = keyStartedPrefix + taskId
+        synchronized(this) {
+            if (isReRun(prefs.getString(key, null), token)) return true
+            if (token != null) prefs.edit().putString(key, token).commit()
+            return false
+        }
+    }
+
+    /** A run is a re-run when its [token] is the one that [started] already */
+    fun isReRun(started: String?, token: String?): Boolean = token != null && started == token
 }

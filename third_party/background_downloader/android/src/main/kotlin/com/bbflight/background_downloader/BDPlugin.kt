@@ -235,6 +235,8 @@ class BDPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
                     val componentName = ComponentName(context, UIDTJobService::class.java)
                     val extras = PersistableBundle().apply {
                         putString(TaskWorker.keyTask, taskToJsonString(task))
+                        // Cinemakom (patch T): tells this job's own re-runs from a new one
+                        putString(UidtReRuns.keyRunToken, java.util.UUID.randomUUID().toString())
                         if (notificationConfigJsonString != null) {
                             putString(TaskWorker.keyNotificationConfig, notificationConfigJsonString)
                         }

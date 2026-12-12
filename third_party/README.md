@@ -279,4 +279,13 @@ after its check (H). Everything else is upstream's:
      data and say paused. The base answer was a failure ("paused but cannot
      resume"), which the engine retried 2 s later, downloading under a row
      that said Paused.
+  T. (Android, 2026-12-12, docs/DOWNLOADS.md §13.29) A JobScheduler re-run of
+     a download in ranges is skipped, as patch N skips WorkManager's: every
+     UIDT job carries a new run token (`UidtReRuns.keyRunToken`, set in
+     `BDPlugin`), the token of a task's run that started is kept in the
+     preferences, and `UIDTJobService.onStartJob` ends a run whose token
+     started already (the same job run again after the app was updated or
+     killed, with its first run's extras: it would start from 0). The app
+     continues it from its ranges on its next start. JVM tests in
+     `UidtReRunTest`.
   Marked `Cinemakom`.
