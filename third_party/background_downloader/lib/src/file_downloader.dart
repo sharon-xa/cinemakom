@@ -1221,15 +1221,18 @@ interface class FileDownloader {
   /// the complete kind when [ok], the error kind when not; null removes it.
   /// It has its own notification ID, so the engine's removal of the task's
   /// notification never takes it away; tapping it is the task's tap.
+  /// Those with the same [group] show as one under its title (patch Z).
   /// Android only.
   Future<void> verdictNotification(
     Task task,
     TaskNotification? notification, {
     bool ok = true,
+    ({String id, String title})? group,
   }) => _downloader.verdictNotification(
     withNamespacedGroup(task),
     notification,
     ok: ok,
+    group: group,
   );
 
   /// Configure notification for a group of tasks

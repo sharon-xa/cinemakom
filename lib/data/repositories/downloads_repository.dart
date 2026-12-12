@@ -1499,8 +1499,10 @@ class DownloadsRepository {
     );
   }
 
+  static String _titleName(Download d) => d.title.en ?? d.title.ar ?? '';
+
   static String _displayName(Download d) {
-    final title = d.title.en ?? d.title.ar ?? '';
+    final title = _titleName(d);
     return d.isEpisode
         ? '$title · S${_two(d.season!)}E${_two(d.episode!)}'
         : title;
@@ -2611,7 +2613,15 @@ class DownloadsRepository {
         ? _taskNotice(d, name)!.completeBody
         : n.damaged ?? n.failed;
     unawaited(
-      _downloader.showVerdict(d.videoId, title: name, body: body, ok: ok),
+      _downloader.showVerdict(
+        d.videoId,
+        title: name,
+        body: body,
+        ok: ok,
+        // A series' finished episodes are one notification; a damaged one
+        // stays apart, as it needs the user
+        group: ok && d.isEpisode ? (id: d.titleId, title: _titleName(d)) : null,
+      ),
     );
   }
 

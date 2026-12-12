@@ -1260,9 +1260,11 @@ class BDPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
             NotificationService.createUpdateNotificationWorker(
                 applicationContext,
                 args[0] as String,
-                args[1] as String,
+                args[1] as String?,
                 args[2] as Int?,
-                verdict = true
+                verdict = true,
+                verdictGroupId = args.getOrNull(3) as String?, // patch Z
+                verdictGroupTitle = args.getOrNull(4) as String?
             )
             null
         }

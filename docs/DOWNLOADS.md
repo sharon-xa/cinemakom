@@ -278,7 +278,7 @@ Configured **per task** (`configureNotificationForTask`), so the total size and 
 | Waiting (holding queue) | title | `Waiting for a slot · 4K · 27 GB` | Cancel | opens Downloads |
 | Paused by the user | title | `Paused · {progress}` | Resume, Cancel | opens Downloads |
 | Failed | title | the reason (§5.5), e.g. `Storage full: 12 GB more needed` | none | opens Downloads at that row |
-| Finished | title | `Downloaded · 27 GB · Movies/Cinemakom`, posted by the app after its check (§2 decision 17, §13.14); the engine's own is held back | none | opens Downloads (offline play is one tap from there) |
+| Finished | title | `Downloaded · 27 GB · Movies/Cinemakom`, posted by the app after its check (§2 decision 17, §13.14); the engine's own is held back. A series' finished episodes are one group that opens to them (§13.35) | none | opens Downloads (offline play is one tap from there) |
 | Damaged (failed its check) | title | `The file came out damaged · Download it again in Downloads` (§13.14) | none | opens Downloads |
 
 - The library can't show the downloaded bytes ("3.6 of 27 GB"), only `{progress}` in percent, so the body pairs the percent with the total.
@@ -1007,3 +1007,13 @@ Found while trying for §13.32's last instant. A run learns its ranges from the 
 Found by §13.33's test on the phone: every range failed with a file error, again and again. Since patch O the ranges write straight into the title's folder, and nothing in the engine made it: it was there only because the app saves the subtitles beside the video. So a title with no Arabic or English subtitles (or whose subtitles couldn't be fetched) never downloaded, and with subtitles the first try could fail when the ranges were quicker. Never released: v2.0.0 doesn't write in place.
 
 **Now** a range that starts a download makes the folder; one that resumes doesn't (there it's gone with the bytes). JVM test `aFreshRangeMakesTheMissingFolder`; the stand-in's videos have no subtitles, so tests 3–10 on the phone cover it.
+
+### 13.35 A series' "Downloaded" notifications are one group (patch Z) *(2026-12-12, the owner)*
+
+A season left one card per episode in the shade: the app's notifications after the check (decision 17) had no group, so Android stacked nine cards that differed in one number.
+
+**Now** the finished episodes of one series are one Android group, which shows as a single card and opens to its episodes (`Downloader.showVerdict`'s `group`, `VerdictGroup` in our engine copy). Android draws a group only with a summary notification: it's posted with the first episode and removed with the last (deleting a download takes its notification away). A film, the running download and a damaged file stay on their own: the last two have something to do.
+
+**Proven:** `test/data/downloads_repository_test.dart` (which ones are grouped), JVM test `VerdictGroupTest` (when the group ends). On the phone (ColorOS, a throwaway Dev app posting them): four episodes are one card with a "4", a single episode looks as before, removing one leaves "3", and nine removed at once (Delete all) left nothing, five times over. The first version left an empty card there: Android still lists a notification for a moment after its removal, so each saw the others.
+
+Found on the way: in debug and profile builds the removal of a verdict (patch H) failed on an assert, because it built a config with no notification. Release builds skip asserts, so there it worked.

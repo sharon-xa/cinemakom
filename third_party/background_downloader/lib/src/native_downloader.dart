@@ -723,20 +723,26 @@ final class AndroidDownloader._internal() extends NativeDownloader {
     Task task,
     TaskNotification? notification, {
     required bool ok,
+    ({String id, String title})? group,
   }) async {
-    final config = TaskNotificationConfig(
-      taskOrGroup: task,
-      complete: ok ? notification : null,
-      error: ok ? null : notification,
-    );
+    // A config needs a notification, so a removal has none
+    final config = notification == null
+        ? null
+        : TaskNotificationConfig(
+            taskOrGroup: task,
+            complete: ok ? notification : null,
+            error: ok ? null : notification,
+          );
     // null removes it (the native side reads the list by position)
     final status = notification == null
         ? null
         : (ok ? TaskStatus.complete : TaskStatus.failed).index;
     await NativeDownloader.methodChannel.invokeMethod('verdictNotification', [
       jsonEncode(task.toJson()),
-      jsonEncode(config.toJson()),
+      config == null ? null : jsonEncode(config.toJson()),
       status,
+      group?.id,
+      group?.title,
     ]);
   }
 

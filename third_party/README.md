@@ -322,4 +322,9 @@ after its check (H). Everything else is upstream's:
      a fresh run only). Before, the folder was there only when the app had
      saved subtitles in it, and a title without any failed. JVM test in
      `InPlaceOutputStreamTest`.
+  Z. (Android, 2026-12-12, docs/DOWNLOADS.md §13.35) The "Downloaded"
+     notifications (patch H) of one series are one Android group
+     (`verdictNotification`'s `group`, `VerdictGroup`): the group's summary
+     is posted with its first episode and removed with its last. JVM test
+     `VerdictGroupTest`.
   Marked `Cinemakom`.

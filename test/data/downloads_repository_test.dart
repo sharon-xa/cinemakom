@@ -3443,6 +3443,34 @@ void main() {
       );
     });
 
+    test('a series\' finished episodes are one notification group; a film '
+        'and a damaged episode have none (§13.35)', () async {
+      final (film, _) = await finished(hold: false);
+      expect(film.downloader.verdictGroups, [null]);
+
+      final e = served();
+      addTearDown(() => drop(e));
+      await e.start();
+      Future<void> episode(String id, int number) async {
+        await e.repo.download(
+          series,
+          episode: ep(id, 3, number),
+          source: await e.source('720p'),
+        );
+        await e.settle();
+        await e.downloader.finish(e.downloader.enqueued.last);
+        await e.settle();
+      }
+
+      await episode('e1', 1);
+      await episode('e2', 2);
+      e.checks.outcome = FileCheckOutcome.damaged;
+      await episode('e3', 3);
+      final group = (id: series.seriesId, title: series.title.en!);
+      expect(e.downloader.verdicts.map((v) => v.ok), [true, true, false]);
+      expect(e.downloader.verdictGroups, [group, group, null]);
+    });
+
     test(
       'Download again on a damaged file starts from 0, with a fresh probe',
       () async {

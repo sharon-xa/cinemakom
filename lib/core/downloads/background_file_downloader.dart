@@ -625,6 +625,7 @@ class BackgroundFileDownloader implements Downloader {
     required String title,
     required String body,
     required bool ok,
+    ({String id, String title})? group,
   }) async {
     if (!isAndroid) return;
     final task = await _known(taskId);
@@ -632,7 +633,7 @@ class BackgroundFileDownloader implements Downloader {
       logEvent('downloads', '$taskId verdict: no task to notify for');
       return;
     }
-    await _verdict(task, TaskNotification(title, body), ok: ok);
+    await _verdict(task, TaskNotification(title, body), ok: ok, group: group);
   }
 
   @override
@@ -648,10 +649,11 @@ class BackgroundFileDownloader implements Downloader {
     Task task,
     TaskNotification? notification, {
     bool ok = true,
+    ({String id, String title})? group,
   }) async {
     if (!isAndroid) return;
     try {
-      await _fd.verdictNotification(task, notification, ok: ok);
+      await _fd.verdictNotification(task, notification, ok: ok, group: group);
     } on Object catch (e) {
       logEvent(
         'downloads',

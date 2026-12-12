@@ -803,11 +803,13 @@ abstract base class BaseDownloader {
   /// Cinemakom (patch H, docs/DOWNLOADS.md §2 decision 17): the app's own
   /// [notification] for [task] after its check of the finished file, as the
   /// task's complete notification when [ok] or its error notification, or
-  /// removes it when [notification] is null. Android only; elsewhere nothing.
+  /// removes it when [notification] is null. Those with the same [group] show
+  /// as one under its title (patch Z). Android only; elsewhere nothing.
   Future<void> verdictNotification(
     Task task,
     TaskNotification? notification, {
     required bool ok,
+    ({String id, String title})? group,
   }) async {}
 
   /// Attempt to resume this [task]

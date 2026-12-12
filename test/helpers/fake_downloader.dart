@@ -138,13 +138,18 @@ class FakeDownloader implements Downloader {
   final verdicts = <({String taskId, String title, String body, bool ok})>[];
   final clearedVerdicts = <String>[];
 
+  /// The group each of [verdicts] was shown in.
+  final verdictGroups = <({String id, String title})?>[];
+
   @override
   Future<void> showVerdict(
     String taskId, {
     required String title,
     required String body,
     required bool ok,
+    ({String id, String title})? group,
   }) async {
+    verdictGroups.add(group);
     verdicts.add((taskId: taskId, title: title, body: body, ok: ok));
   }
 

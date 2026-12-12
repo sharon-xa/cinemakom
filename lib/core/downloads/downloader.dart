@@ -254,11 +254,15 @@ abstract interface class Downloader {
   /// Android (docs/DOWNLOADS.md §2, decision 17). The engine's own
   /// "complete" notification is held back, so this is the only one. Nothing
   /// elsewhere. Never throws.
+  ///
+  /// Those with the same [group] (a series' episodes) show as one
+  /// notification under its title, which opens to them.
   Future<void> showVerdict(
     String taskId, {
     required String title,
     required String body,
     required bool ok,
+    ({String id, String title})? group,
   });
 
   /// Takes [showVerdict]'s notification away (the download is deleted).

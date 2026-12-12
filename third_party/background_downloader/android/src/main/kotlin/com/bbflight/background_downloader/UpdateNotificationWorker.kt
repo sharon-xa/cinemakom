@@ -28,11 +28,18 @@ class UpdateNotificationWorker(applicationContext: Context, workerParams: Worker
         // its check of the finished file, apart from the engine's notification
         const val keyVerdict = "verdict"
 
+        // Cinemakom (patch Z): the series an episode's verdict is grouped under
+        const val keyVerdictGroupId = "verdictGroupId"
+        const val keyVerdictGroupTitle = "verdictGroupTitle"
+
         fun verdictNotificationIdFor(taskId: String): Int = "verdict:$taskId".hashCode()
     }
 
     /** Cinemakom (patch H): set when this worker posts or removes a verdict */
     var verdictNotificationId: Int? = null
+
+    /** Cinemakom (patch Z): [VerdictGroup]'s key and title, null for none */
+    var verdictGroup: Pair<String, String>? = null
 
     override suspend fun doWork(): Result {
         task = bdJson.decodeFromString(inputData.getString(keyTask)!!)
@@ -44,13 +51,18 @@ class UpdateNotificationWorker(applicationContext: Context, workerParams: Worker
         if (inputData.getBoolean(keyVerdict, false)) {
             notificationId = verdictNotificationIdFor(task.taskId)
             verdictNotificationId = notificationId
+            verdictGroup = inputData.getString(keyVerdictGroupId)?.let { id ->
+                VerdictGroup.keyFor(id) to (inputData.getString(keyVerdictGroupTitle) ?: "")
+            }
         }
         if (taskStatusOrdinal == -1) {
             // delete notification
-            with(NotificationManagerCompat.from(applicationContext)) {
-                cancel(notificationId)
-            }
-            if (verdictNotificationId != null) {
+            if (verdictNotificationId == null) {
+                with(NotificationManagerCompat.from(applicationContext)) {
+                    cancel(notificationId)
+                }
+            } else {
+                VerdictGroup.cancel(applicationContext, notificationId) // patch Z
                 NotificationTapStore.remove(applicationContext, notificationId)
             }
         } else {
