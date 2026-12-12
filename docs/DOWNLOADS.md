@@ -939,3 +939,11 @@ Found by the test plan's P-18 on the phone. `adb install -r` 17 s into **Medium*
 **Patch T.** As patch N skips WorkManager's re-runs of a parent, a JobScheduler re-run of one is skipped: every UIDT job gets a new token in its extras when it's scheduled, the token of a task's run that started is kept, and a run whose token started already is the same job run again, never a new enqueue (a resume, a Retry, a new download each schedule a new job). The app continues it from its ranges on its next start, as after a kill. JVM tests in `UidtReRunTest`.
 
 **On the phone:** S01E03 1080p, the install 18 s in (304 MiB in the ranges), the app opened: `Skipping JobScheduler re-run of taskId 4330: the app continues it from its chunks`, `running -> queued -> running bytes=288103136`, every range `Resuming`, verified 30 s later. As after a kill, the download waits for the app to be opened.
+
+### 13.30 The notification's Pause and Resume of a download in ranges (patch U) *(2026-12-12)*
+
+Found by the test plan's P-11. The running download's notification had only **Cancel**: the engine adds **Pause** when the run says it can resume (`taskCanResume`), which a download on one connection does once the server says it serves ranges, but a parent in ranges never did. And a notification's **Resume** (on "Download paused", after a Pause from the app) did nothing: it resumes from resume data the native side keeps (`localResumeData`), while a parent's resume data (its ranges' list) is the Dart side's, and only the Dart side resumes the ranges (`resumeChunkTasks`).
+
+**Patch U.** The parent says it can resume once its ranges are made (the probe's 206) and on a resume, so its notification gets Pause. A notification's Resume of a `ParallelDownloadTask` is posted to the Dart side (`resumeFromNotification`), which resumes it as the app's own resume does; with no Flutter side to post to (the process started for the tap alone) it's logged, and the app's Resume does it.
+
+**On the phone:** Friends S01E05 1080p in the background: Pause on the notification → "Download paused · 51%" and the row Paused 8 s later (`running -> paused (outside the app, engine paused)`, rule 4); Resume on it → `paused -> queued -> running` from the same bytes, every range `Resuming`, verified, and "Downloaded · 675 MB" replaced "Download paused".

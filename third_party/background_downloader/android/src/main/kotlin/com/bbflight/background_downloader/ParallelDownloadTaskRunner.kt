@@ -123,6 +123,7 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
                                     chunkTaskIds = it.map { chunk -> chunk.task.taskId }.toSet()
                                 }
                             }
+                            canPauseFromNotification()
                             // Cinemakom (patch O, §13.24): a start from 0 writes a
                             // new shared file: one left by an earlier attempt (a
                             // file changed on the server, a start over) would keep
@@ -209,6 +210,7 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
                                 acc + chunk.toByte - chunk.fromByte + 1
                             }
                         }
+                        canPauseFromNotification()
                         // Cinemakom (patch O, §13.24): every range done, the run
                         // stopped while finishing (the system stops it when the
                         // app leaves the screen): no chunk runs to say so, so it
@@ -491,6 +493,19 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
     private suspend fun pauseAllChunkTasks() {
         val chunkTasks = stateMutex.withLock { chunks.map { it.task } }
         postOnBackgroundChannel("pauseTasks", task, bdJson.encodeToString<List<Task>>(chunkTasks))
+    }
+
+    /**
+     * Cinemakom (patch U, docs/DOWNLOADS.md §13.30): a download in ranges
+     * can pause (its ranges keep their bytes), so its notification gets the
+     * Pause button, as a download on one connection does once the server
+     * said it serves ranges: here the probe's 206 made the ranges. Before,
+     * the parent never said so, and its notification had only Cancel.
+     */
+    private suspend fun canPauseFromNotification() {
+        if (!task.allowPause || taskCanResume) return
+        taskCanResume = true
+        processCanResume(task, true)
     }
 
     /**

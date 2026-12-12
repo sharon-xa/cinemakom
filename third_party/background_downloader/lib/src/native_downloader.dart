@@ -238,6 +238,16 @@ abstract base class NativeDownloader extends BaseDownloader {
           }
         });
 
+      // Cinemakom (patch U, docs/DOWNLOADS.md §13.30): a download in ranges
+      // resumed from its notification, as the app's own resume does
+      case ('resumeFromNotification', _):
+        Future.delayed(const Duration(milliseconds: 100)).then((_) async {
+          if (task is! DownloadTask ||
+              !await FileDownloader().resume(task)) {
+            log.warning('Could not resume ${task.taskId} from its notification');
+          }
+        });
+
       // from ParallelDownloadTask
       case ('cancelTasksWithId', final String listOfTaskIdsJson):
         final taskIds = List<String>.from(jsonDecode(listOfTaskIdsJson));

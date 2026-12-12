@@ -262,6 +262,24 @@ class NotificationReceiver : BroadcastReceiver() {
             }
 
             actionResume -> {
+                // Cinemakom (patch U, docs/DOWNLOADS.md §13.30): a download in
+                // ranges resumes through the Dart side, which resumes its
+                // ranges (`resumeChunkTasks`) and keeps its resume data (the
+                // ranges' list): the native side has neither, so the button
+                // did nothing
+                val parallel = try {
+                    bundle.getString(keyTask)?.let { bdJson.decodeFromString<Task>(it) }
+                        ?.takeIf { it.taskType == "ParallelDownloadTask" }
+                } catch (_: Exception) {
+                    null
+                }
+                if (parallel != null) {
+                    TaskRunner.postOnBackgroundChannel(
+                        "resumeFromNotification", parallel, "",
+                        onFail = { Log.i(TAG, "Could not resume taskId $taskId from its notification: no app to resume it") }
+                    )
+                    return
+                }
                 val resumeData = BDPlugin.localResumeData[taskId]
                 if (resumeData != null) {
                     val notificationConfigJsonString = bundle.getString(

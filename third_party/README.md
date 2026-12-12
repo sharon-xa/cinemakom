@@ -288,4 +288,12 @@ after its check (H). Everything else is upstream's:
      killed, with its first run's extras: it would start from 0). The app
      continues it from its ranges on its next start. JVM tests in
      `UidtReRunTest`.
+  U. (Android, 2026-12-12, docs/DOWNLOADS.md §13.30) The notification of a
+     download in ranges pauses and resumes it: the parent says it can resume
+     once its ranges exist or on a resume (`canPauseFromNotification`, so the
+     notification gets its Pause button), and the notification's Resume of a
+     `ParallelDownloadTask` goes to the Dart side (`resumeFromNotification`
+     in `NotificationReceiver`, handled in `native_downloader.dart` by
+     `FileDownloader().resume`), which resumes its ranges; the native side
+     has neither their list nor their resume.
   Marked `Cinemakom`.
