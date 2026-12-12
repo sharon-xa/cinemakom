@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import '../../app/l10n/app_localizations.dart';
 import '../../app/navigation.dart';
 import '../../app/theme/marquee_colors.dart';
 import '../../app/theme/marquee_text.dart';
+import '../../app/widgets/button_pair.dart';
 import '../../app/widgets/choice_picker.dart';
 import '../../app/widgets/context_menu.dart';
 import '../../app/widgets/media_image.dart';
@@ -540,7 +542,7 @@ class SavedSeriesScreen extends ConsumerWidget {
                               ),
                               trailing: [
                                 IconButton(
-                                  tooltip: l10n.downloadDelete,
+                                  tooltip: l10n.playerMore,
                                   onPressed: () => showDownloadMenu(
                                     context,
                                     ref,
@@ -581,22 +583,28 @@ class SavedSeriesScreen extends ConsumerWidget {
                       top: MarqueeSpace.m,
                       bottom: pageEndSpace(context),
                     ),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Wrap(
-                        spacing: MarqueeSpace.s,
-                        runSpacing: MarqueeSpace.s,
-                        children: [
-                          OutlinedButton.icon(
+                    child: LayoutBuilder(
+                      builder: (context, box) => Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: ButtonPair(
+                          width: math.min(box.maxWidth, ButtonPair.maxWidth),
+                          hasIcons: true,
+                          labels: [
+                            l10n.downloadGoToSeries,
+                            l10n.downloadDeleteAllShort,
+                          ],
+                          first: OutlinedButton.icon(
+                            style: ButtonPair.style,
                             onPressed: () =>
                                 openTitle(context, episodes.first.item),
                             icon: const Icon(
                               Icons.info_outline_rounded,
-                              size: 18,
+                              size: ButtonPair.iconSize,
                             ),
                             label: Text(l10n.downloadGoToSeries),
                           ),
-                          OutlinedButton.icon(
+                          second: OutlinedButton.icon(
+                            style: ButtonPair.style,
                             onPressed: () async {
                               if (await confirmDeleteTitle(
                                     context,
@@ -610,11 +618,11 @@ class SavedSeriesScreen extends ConsumerWidget {
                             },
                             icon: const Icon(
                               Icons.delete_outline_rounded,
-                              size: 18,
+                              size: ButtonPair.iconSize,
                             ),
-                            label: Text(l10n.downloadDeleteAll),
+                            label: Text(l10n.downloadDeleteAllShort),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),

@@ -278,7 +278,7 @@ class _ActiveRow extends ConsumerWidget {
             if (await tvConfirm(
               context,
               l10n.downloadCancel,
-              l10n.downloadCancelTitle,
+              '${l10n.downloadCancelQuestion} ${l10n.downloadCancelLost}',
               l10n.keepDownloading,
             )) {
               await repo.cancel(d.videoId);

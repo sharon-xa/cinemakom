@@ -232,10 +232,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Cancel download'));
     await tester.pumpAndSettle();
-    expect(
-      find.text("Cancel this download? What's downloaded so far is lost."),
-      findsOneWidget,
-    );
+    expect(find.text("What's downloaded so far is lost."), findsOneWidget);
     expect(downloader.canceled, isEmpty);
     await tester.tap(find.text('Cancel download').last);
     await tester.pumpAndSettle();
@@ -248,7 +245,7 @@ void main() {
     await tester.tap(find.text('Delete all episodes'));
     await tester.pumpAndSettle();
     expect(store.rows.keys, contains('e1'));
-    await tester.tap(find.text('Delete all episodes'));
+    await tester.tap(find.text('Delete'));
     await _io(tester);
     expect(store.rows.keys, isNot(contains('e1')));
     expect(store.rows.keys, isNot(contains('e2')));
@@ -660,6 +657,10 @@ void main() {
     await tester.tap(find.textContaining('2 episodes'));
     await tester.pumpAndSettle();
     expect(find.byType(SavedSeriesScreen), findsOneWidget);
+    // Two widths at one edge looked bad (the owner, 2026-12-12).
+    final go = find.widgetWithText(OutlinedButton, 'Go to series');
+    final deleteAll = find.widgetWithText(OutlinedButton, 'Delete all');
+    expect(tester.getSize(go), tester.getSize(deleteAll));
     await tester.longPress(find.text('Season 1 · Episode 1'));
     await tester.pumpAndSettle();
     expect(find.text('Details'), findsOneWidget);

@@ -266,7 +266,7 @@ The user may delete, move or rename a finished file in their file manager (rule 
 - **Checked:** at startup, on app resume, when Downloads opens, and before playing (`playable()` already checks).
 - **A missing video** shows "File removed" with **Download again** (same quality, same place) and **Remove**. It never shows as playable offline.
 - **Missing subtitles** are fetched again in the background on the next check, if online.
-- **Deleting in the app** deletes the user's file from `Movies/Cinemakom`. The confirm dialog says so: "Delete the file from your phone too".
+- **Deleting in the app** deletes the user's file from `Movies/Cinemakom`. The confirm dialog says so: "Its file will be deleted too."
 
 ### 5.9 The notification (Android)
 
@@ -298,7 +298,7 @@ Configured **per task** (`configureNotificationForTask`), so the total size and 
 - A finished download's file: **Show in folder** on desktop; **Open with…** on phones (2026-12-08, the owner's choice), which hands the video to another app through Android's "Open with" list (background_downloader's `openFile`, its FileProvider covers `Movies/Cinemakom`). Android has no standard "show this file in its folder", so there is none on phones. The TV has neither.
 - **Go to movie** / **Go to series** (2026-12-08) opens the title's page inside the Downloads tab (phone and desktop), once per title:
   - a movie: in its menu;
-  - a finished series: one **Go to series** button on its screen, beside **Delete all episodes**, and in the series row's menu (long press, right-click). Its episodes' menus have none: they'd all lead to the same page;
+  - a finished series: one **Go to series** button on its screen, beside **Delete all**, and in the series row's menu (long press, right-click). Its episodes' menus have none: they'd all lead to the same page;
   - an unfinished episode, which has its own row under Downloading: in its menu.
 
   The TV's Downloads screen already opens a title when its row is selected.

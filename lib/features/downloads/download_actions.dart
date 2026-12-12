@@ -208,6 +208,14 @@ List<Choice<_Action>> _downloadChoices(
   ];
 }
 
+/// "Friends · S1 E4", or a movie's title.
+String _nameOf(BuildContext context, Download d) => d.isEpisode
+    ? context.joinMeta([
+        context.titleOf(d.item),
+        AppLocalizations.of(context).seasonEpisodeShort(d.season!, d.episode!),
+      ])
+    : context.titleOf(d.item);
+
 /// [_downloadChoices] in a picker (a long press, the "…" button, a tap on
 /// a started download).
 Future<void> showDownloadMenu(
@@ -216,15 +224,9 @@ Future<void> showDownloadMenu(
   Download d, {
   bool titleLink = true,
 }) async {
-  final l10n = AppLocalizations.of(context);
   final action = await showChoicePicker<_Action?>(
     context,
-    title: d.isEpisode
-        ? context.joinMeta([
-            context.titleOf(d.item),
-            l10n.seasonEpisodeShort(d.season!, d.episode!),
-          ])
-        : context.titleOf(d.item),
+    title: _nameOf(context, d),
     selected: null,
     choices: _downloadChoices(context, ref, d, titleLink: titleLink),
   );
@@ -278,7 +280,9 @@ Future<void> _runDownloadAction(
       final sure = await showConfirm(
         context,
         title: l10n.downloadDeleteConfirm,
-        action: l10n.downloadDelete,
+        subject: _nameOf(context, d),
+        message: l10n.downloadDeleteFile,
+        action: l10n.deleteAction,
         keep: l10n.keepIt,
       );
       if (sure) await repo.delete(d.videoId);
@@ -367,6 +371,7 @@ Future<bool> _confirmSwitch(
   final sure = await showConfirm(
     context,
     title: l10n.downloadQualityGoneTitle(previousQuality),
+    subject: _nameOf(context, d),
     action: l10n.downloadSwitchQuality(qualityChipLabel(fallback)),
     keep: l10n.keepIt,
   );
@@ -665,7 +670,9 @@ Future<void> confirmCancel(
   final l10n = AppLocalizations.of(context);
   final sure = await showConfirm(
     context,
-    title: l10n.downloadCancelTitle,
+    title: l10n.downloadCancelQuestion,
+    subject: _nameOf(context, d),
+    message: l10n.downloadCancelLost,
     action: l10n.downloadCancel,
     keep: l10n.keepDownloading,
   );
@@ -684,9 +691,9 @@ Future<bool> confirmDeleteTitle(
   final l10n = AppLocalizations.of(context);
   final sure = await showConfirm(
     context,
-    title: title,
-    message: l10n.downloadDeleteAllQuestion,
-    action: l10n.downloadDeleteAll,
+    title: l10n.downloadDeleteAllQuestion,
+    subject: title,
+    action: l10n.deleteAction,
     keep: l10n.keepIt,
   );
   if (!sure) return false;

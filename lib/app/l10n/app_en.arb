@@ -710,9 +710,17 @@
   "@downloadRemove": {
     "description": "Removes a download entry whose file was removed outside the app"
   },
-  "downloadDeleteConfirm": "Delete the file from your device too?",
+  "downloadDeleteConfirm": "Delete this download?",
   "@downloadDeleteConfirm": {
-    "description": "Confirmation when deleting a finished download from public storage"
+    "description": "Asks before deleting a finished download; its name and downloadDeleteFile are under it"
+  },
+  "downloadDeleteFile": "Its file will be deleted too.",
+  "@downloadDeleteFile": {
+    "description": "Under downloadDeleteConfirm: the user's file goes too, not only the entry in the app"
+  },
+  "deleteAction": "Delete",
+  "@deleteAction": {
+    "description": "The button that deletes, under a question that says what"
   },
   "downloadShowInFolder": "Show in folder",
   "@downloadShowInFolder": {
@@ -757,17 +765,25 @@
   "@downloadCancel": {
     "description": "Stops and removes an unfinished download"
   },
-  "downloadCancelTitle": "Cancel this download? What's downloaded so far is lost.",
-  "@downloadCancelTitle": {
+  "downloadCancelQuestion": "Cancel this download?",
+  "@downloadCancelQuestion": {
     "description": "Asks before cancelling an unfinished download"
+  },
+  "downloadCancelLost": "What's downloaded so far is lost.",
+  "@downloadCancelLost": {
+    "description": "Follows downloadCancelQuestion: what cancelling does"
   },
   "downloadDelete": "Delete download",
   "@downloadDelete": {
     "description": "Removes a finished download from the device"
   },
-  "downloadDeleteAllQuestion": "Delete every downloaded episode of this series?",
+  "downloadDeleteAllQuestion": "Delete all downloaded episodes?",
   "@downloadDeleteAllQuestion": {
-    "description": "Asks before deleting every downloaded episode of a series; the series' name is the dialog's title"
+    "description": "Asks before deleting every downloaded episode of a series; the series' name is under it"
+  },
+  "downloadDeleteAllShort": "Delete all",
+  "@downloadDeleteAllShort": {
+    "description": "downloadDeleteAll on a button under the episodes themselves, beside downloadGoToSeries: keep it short"
   },
   "downloadDeleteAll": "Delete all episodes",
   "@downloadDeleteAll": {
