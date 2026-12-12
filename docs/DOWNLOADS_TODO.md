@@ -190,6 +190,15 @@
   - **Seen:** after `cmd jobscheduler timeout`, the row said "Stopped: no connection" while Wi-Fi was fine, and the app's continue 5 s later failed in the background (`Failed host lookup`: a background app without a job has no network), so the download waited ~80 s until the app was opened. Real stops are mostly the job's network constraint (then a network change continues it); a timeout or quota stop in the background would wait for the app.
   - **To do:** decide whether a system stop should re-enqueue through the engine (a new job has network) rather than the app's own fetch, and give it its own label ("Waiting", not "no connection").
 
+- [ ] **24. A Pause in a download's last instant leaves a whole file "Paused"** *(found 2026-12-12, Friends S01E11, 6 ranges; not about their number)*
+  - **Seen:** a Pause tapped as the last range ended: `in place, renamed to … .mp4`, every part hashed, then the engine said paused. The row said "Paused · 660 of 670 MB" and the notification "Download paused · 100%" with the whole file on disk.
+  - **Harmless but wrong:** when the app next came to the front it went `paused -> checking -> complete`, verified, nothing downloaded again.
+  - **To do:** in `ParallelDownloadTaskRunner`, a Pause that finds every chunk complete leaves the run to its finish (the pause loop and `stitchChunks` race for the same completer).
+
+- [ ] **25. Pausing a waiting download takes 15 s to show** *(found 2026-12-12, Friends S01E09, waiting behind a film after the app was force-stopped and opened)*
+  - **Seen:** `no paused from the engine after 15 s`, then `queued -> paused (user)`. `BackgroundFileDownloader.pause` waits (`_pauseWait`) for a `paused` event that didn't come for a task in the holding queue.
+  - **To do:** see whether it happens without the restart; say paused at once for a task that hasn't started.
+
 ### Housekeeping
 
 - [ ] The empty `.partial/md5` folder left on the phone by the build before `6f050b2` goes with the next download's check; nothing to do unless it stays.

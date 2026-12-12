@@ -967,4 +967,16 @@ The CDN gives a connection about 4 MB/s (API.md §3), so the number of ranges se
 
 **Patch V.** Ranges hash while downloading only when the file has at least as many parts as ranges (§13.25). With 6, a file of 4 or 5 parts (4–5 GiB in 1 GiB parts) would have lost that, so over 4 ranges a file never gets more ranges than its parts, down to 4 (`InPlaceTarget.rangesFor`). 2 and 4 ranges split as before.
 
-**Proven so far:** tests: the setting's default, saving and bad values; a download started at 6 keeps its ranges through a change to 2, a pause and a resume, and the next one gets 2; the engine's task gets the job's ranges and stays on one connection when the engine does; the cleanup's number; the Settings row; `PartHasherTest` for patch V. **Waiting for the phone:** test plan P-27.
+**Proven so far:** tests: the setting's default, saving and bad values; a download started at 6 keeps its ranges through a change to 2, a pause and a resume, and the next one gets 2; the engine's task gets the job's ranges and stays on one connection when the engine does; the cleanup's number; the Settings row; `PartHasherTest` for patch V. 
+
+**On the phone** *(2026-12-12, 04:18–04:50, 5 GHz, test plan P-27)*: 12–25 s of each run at full speed.
+
+| MB/s | Light (2) | Standard (4) | Fast (6) |
+|---|---|---|---|
+| Arthur Christmas 1080p (2.4 GB) | 26.8, 26.1 | 29.5, 27.8 | 28.2, 28.8 |
+| Friends S1E8 1080p (702 MB) | 27.9 | 29.2 | 30.0 |
+
+- **Fast wasn't faster than Standard**, and Light was only 5–10% slower: the CDN gave each connection up to 14 MB/s, not its usual ~4 (API.md §3), and something shared stopped at ~29. 6 can only help while the cap per connection is there; not measured on the phone.
+- **The Wi-Fi band mattered more:** on 2.4 GHz (20 MHz wide, a 146–243 Mbps link) 4 ranges got 10–19 MB/s earlier the same night.
+- **Recovery holds at 2 and 6:** a film at 6 kept its 6 ranges when the setting went to Light while it ran, and after a force-stop all 6 resumed from 1.25 GB; the episode queued behind it ran with 2. Light force-stopped 3 s in resumed its 2 ranges. A pause and resume at 2 and at 6 went on from the bytes. All verified, nothing read, no range file left, no crash.
+- Found on the way, at any number of ranges: `docs/DOWNLOADS_TODO.md` items 24 and 25.

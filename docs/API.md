@@ -352,6 +352,7 @@ Everything here was measured on the live CDN with URLs exactly as `transcoddedFi
 
 - Why 8 connections add less wasn't tested (it may be this machine's line).
 - The cap is per connection, not distance: the round trip is about 15 ms.
+- **It isn't always there** *(2026-12-12, 04:20–04:34, the phone on 5 GHz Wi-Fi)*: 2 connections got 26–28 MB/s (13–14 each), 4 got 28–30 and 6 got 28–30, on two 1080p files (11812, and Friends S1E8). Something shared topped out at about 29 MB/s. Whether the ~4 MB/s cap depends on the hour isn't known: the earlier runs' hours weren't written down.
 - 16 and 24 parallel connections were all answered `206`: no `429`, no `503`, no refusals.
 - **In practice, a whole file:** 60592 1080p, 3,008,743,945 bytes, multipart with 90 parts of 32 MiB, on cndw1.
   - 8 connections each took a run of whole parts, with `Range` and `If-Match`, and hashed the parts as they arrived (no file written).
