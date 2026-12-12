@@ -353,7 +353,7 @@ class _EpisodeCell extends StatelessWidget {
       else if (started)
         minutesLeft(l10n, progress.remaining)
       else if (finished)
-        l10n.tvWatched,
+        l10n.episodeWatched,
     ]);
     return TvFocusable(
       index: index,

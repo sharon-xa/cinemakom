@@ -21,7 +21,12 @@ import '../../app/widgets/section_header.dart';
 import '../../app/widgets/sub_page.dart';
 import '../../app/widgets/tab_page.dart';
 import '../../data/models/download.dart';
+import '../../data/models/playback_models.dart';
+import '../../data/models/watch_progress.dart';
 import '../../data/repositories/downloads_repository.dart';
+import '../../data/repositories/library_repository.dart';
+import '../details/episode_view.dart';
+import '../details/widgets/episode_list.dart';
 import 'download_actions.dart';
 import 'download_flow.dart';
 import '../../app/widgets/page_end.dart';
@@ -134,8 +139,10 @@ class _Row extends StatelessWidget {
     this.onMenu,
     this.menu,
     this.trailing = const [],
+    this.posterWidth = 48,
   });
 
+  final double posterWidth;
   final String? posterUrl;
   final List<Widget> children;
   final VoidCallback? onTap;
@@ -166,8 +173,8 @@ class _Row extends StatelessWidget {
             child: Row(
               children: [
                 SizedBox(
-                  width: 48,
-                  height: 72,
+                  width: posterWidth,
+                  height: posterWidth * 1.5,
                   child: MediaImage(
                     url: posterUrl,
                     borderRadius: const BorderRadius.all(MarqueeRadius.thumb),
@@ -348,17 +355,16 @@ class _TitleRow extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final text = MarqueeText.of(context);
     final first = downloads.first;
-    final bytes = downloads.fold<int>(0, (a, d) => a + (d.totalBytes ?? 0));
+    final bytes = first.totalBytes ?? 0;
     final series = first.isEpisode;
     final missingMovie =
         !series && ref.watch(isDownloadMissingProvider(first.videoId));
     final meta = missingMovie
         ? l10n.downloadFileRemoved
+        : series
+        ? downloadsSummary(context, downloads)
         : context.joinMeta([
-            if (series)
-              l10n.downloadEpisodeCount(downloads.length)
-            else
-              first.quality,
+            first.quality,
             if (bytes > 0) formatBytes(l10n, bytes),
           ]);
     return _Row(
@@ -440,7 +446,6 @@ class _TitleRow extends ConsumerWidget {
   }
 }
 
-/// One series' downloaded episodes, in order, each playing offline.
 /// A downloaded series' row menu (a long press): its page, or delete all
 /// its episodes.
 Future<void> _seriesMenu(
@@ -467,22 +472,37 @@ Future<void> _seriesMenu(
   }
 }
 
-class SavedSeriesScreen extends ConsumerWidget {
+/// One series' downloaded episodes, a season at a time like on its own page
+/// (DESIGN.md §8), each playing offline. It opens on the season watched last.
+class SavedSeriesScreen extends ConsumerStatefulWidget {
   const SavedSeriesScreen({super.key, required this.titleId});
 
   final String titleId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SavedSeriesScreen> createState() => _SavedSeriesScreenState();
+}
+
+class _SavedSeriesScreenState extends ConsumerState<SavedSeriesScreen> {
+  int? _season;
+
+  /// The picked block of a long season; `null` follows the episode watched
+  /// last.
+  int? _block;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final text = MarqueeText.of(context);
+    final titleId = widget.titleId;
     final gutter = MarqueeSpace.pageGutter(MediaQuery.sizeOf(context).width);
     final all = ref.watch(downloadsProvider).value ?? const <Download>[];
     final episodes =
         all
             .where(
               (d) =>
-                  d.titleId == titleId && d.status == DownloadStatus.complete,
+                  d.titleId == titleId &&
+                  d.isEpisode &&
+                  d.status == DownloadStatus.complete,
             )
             .toList()
           ..sort(
@@ -493,6 +513,24 @@ class SavedSeriesScreen extends ConsumerWidget {
     final title = episodes.isEmpty
         ? l10n.navDownloads
         : context.titleOf(episodes.first.item);
+    final watched =
+        ref.watch(seriesProgressProvider(titleId)).value ?? const {};
+    final byId = {for (final d in episodes) d.videoId: d};
+    final view = EpisodeView(
+      [for (final d in episodes) d.asEpisode!],
+      watched,
+      // Also when the episode watched last isn't downloaded itself.
+      initialSeason: watched.values
+          .fold<WatchProgress?>(
+            null,
+            (a, b) => a == null || b.updatedAt.isAfter(a.updatedAt) ? b : a,
+          )
+          ?.season,
+      season: _season,
+      block: _block,
+    );
+    final inSeason = [for (final e in view.inSeason) byId[e.id]!];
+    final shown = view.shown;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -512,69 +550,64 @@ class SavedSeriesScreen extends ConsumerWidget {
                   padding: insets,
                   sliver: SliverList.list(
                     children: [
-                      for (final d in episodes)
-                        Builder(
-                          builder: (context) {
-                            final missing = ref.watch(
-                              isDownloadMissingProvider(d.videoId),
-                            );
-                            return _Row(
-                              posterUrl: d.posterUrl,
-                              onTap: () => missing
-                                  ? showDownloadMenu(
-                                      context,
-                                      ref,
-                                      d,
-                                      titleLink: false,
-                                    )
-                                  : openPlayer(context, d.request),
-                              onMenu: () => showDownloadMenu(
-                                context,
-                                ref,
-                                d,
-                                titleLink: false,
-                              ),
-                              menu: () => downloadContextMenu(
-                                context,
-                                ref,
-                                d,
-                                titleLink: false,
-                              ),
-                              trailing: [
-                                IconButton(
-                                  tooltip: l10n.playerMore,
-                                  onPressed: () => showDownloadMenu(
-                                    context,
-                                    ref,
-                                    d,
-                                    titleLink: false,
-                                  ),
-                                  icon: const Icon(Icons.more_horiz_rounded),
-                                ),
-                              ],
-                              children: [
-                                Text(_where(l10n, d), style: text.label),
-                                const SizedBox(height: 2),
-                                Text(
-                                  missing
-                                      ? l10n.downloadFileRemoved
-                                      : context.joinMeta([
-                                          d.quality,
-                                          if (d.totalBytes case final b?
-                                              when b > 0)
-                                            formatBytes(l10n, b),
-                                        ]),
-                                  style: missing
-                                      ? text.caption.copyWith(
-                                          color: MarqueeColors.ember,
-                                        )
-                                      : text.caption,
-                                ),
-                              ],
-                            );
-                          },
+                      if (view.seasons.length > 1) ...[
+                        SeasonChips(
+                          seasons: view.seasons,
+                          selected: view.season,
+                          onSelect: (s) => setState(() {
+                            _season = s;
+                            _block = null;
+                          }),
                         ),
+                        const SizedBox(height: MarqueeSpace.m),
+                      ],
+                      _SeasonCard(
+                        episodes: inSeason,
+                        // The only season: "Delete all" below is the same.
+                        canDelete: view.seasons.length > 1,
+                      ),
+                      if (view.blocks > 1) ...[
+                        const SizedBox(height: MarqueeSpace.xs),
+                        BlockChips(
+                          key: ValueKey(view.season),
+                          count: view.blocks,
+                          selected: view.block,
+                          label: (b) {
+                            final (first, last) = view.range(b);
+                            return first == last
+                                ? '$first'
+                                : l10n.episodeRange(first, last);
+                          },
+                          onSelect: (b) => setState(() => _block = b),
+                        ),
+                        const SizedBox(height: MarqueeSpace.s),
+                      ],
                     ],
+                  ),
+                ),
+                SliverPadding(
+                  padding: insets,
+                  sliver: SliverToBoxAdapter(
+                    child: Builder(
+                      builder: (context) {
+                        final numeralWidth = episodeNumeralWidth(
+                          context,
+                          shown,
+                        );
+                        return Column(
+                          children: [
+                            for (final e in shown)
+                              _EpisodeFile(
+                                key: ValueKey(e.id),
+                                episode: e,
+                                download: byId[e.id]!,
+                                progress: watched[e.id],
+                                numeralWidth: numeralWidth,
+                              ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ),
                 SliverToBoxAdapter(
@@ -631,6 +664,82 @@ class SavedSeriesScreen extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The season on screen: its poster, how much it holds, and its delete.
+class _SeasonCard extends ConsumerWidget {
+  const _SeasonCard({required this.episodes, required this.canDelete});
+
+  final List<Download> episodes;
+  final bool canDelete;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final text = MarqueeText.of(context);
+    void delete() => confirmDeleteSeason(context, ref, episodes);
+    return _Row(
+      posterUrl: episodes.first.posterUrl,
+      posterWidth: 64,
+      menu: canDelete
+          ? () => [ContextMenuItem(l10n.downloadDeleteSeason, delete)]
+          : null,
+      trailing: [
+        if (canDelete)
+          IconButton(
+            tooltip: l10n.downloadDeleteSeason,
+            onPressed: delete,
+            icon: const Icon(Icons.delete_outline_rounded, size: 22),
+          ),
+      ],
+      children: [
+        Text(l10n.seasonNumber(episodes.first.season!), style: text.title),
+        const SizedBox(height: 2),
+        Text(downloadsSummary(context, episodes), style: text.caption),
+      ],
+    );
+  }
+}
+
+class _EpisodeFile extends ConsumerWidget {
+  const _EpisodeFile({
+    super.key,
+    required this.episode,
+    required this.download,
+    required this.progress,
+    required this.numeralWidth,
+  });
+
+  final Episode episode;
+  final Download download;
+  final WatchProgress? progress;
+  final double numeralWidth;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final d = download;
+    final missing = ref.watch(isDownloadMissingProvider(d.videoId));
+    void menu() => showDownloadMenu(context, ref, d, titleLink: false);
+    return EpisodeRow(
+      episode: episode,
+      numeralWidth: numeralWidth,
+      progress: progress,
+      file: [
+        d.quality,
+        if (d.totalBytes case final b? when b > 0) formatBytes(l10n, b),
+      ],
+      problem: missing ? l10n.downloadFileRemoved : null,
+      onTap: missing ? menu : () => openPlayer(context, d.request),
+      onMenu: menu,
+      menu: () => downloadContextMenu(context, ref, d, titleLink: false),
+      trailing: IconButton(
+        tooltip: l10n.playerMore,
+        onPressed: menu,
+        icon: const Icon(Icons.more_horiz_rounded),
       ),
     );
   }

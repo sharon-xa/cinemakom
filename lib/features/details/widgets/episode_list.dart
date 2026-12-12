@@ -118,62 +118,27 @@ class _EpisodeListState extends ConsumerState<EpisodeList> {
       final blocks = view.blocks;
       final block = view.block;
       final shown = view.shown;
-      // The number column fits the widest number in the block, so 3- and
-      // 4-digit numbers (One Piece) stay on one line and rows line up.
-      // Merged like the row's Text merges it, or the measure comes up short.
-      final numeralStyle = DefaultTextStyle.of(context).style
-          .merge(MarqueeText.of(context).numeral);
-      final scaler = MediaQuery.textScalerOf(context);
-      final direction = Directionality.of(context);
-      final numeralWidth = shown.fold<double>(52, (widest, e) {
-        final painter = TextPainter(
-          text: TextSpan(text: _numeralText(e), style: numeralStyle),
-          maxLines: 1,
-          textDirection: direction,
-          textScaler: scaler,
-        )..layout();
-        final width = painter.width.ceilToDouble();
-        painter.dispose();
-        return math.max(widest, width);
-      });
+      final numeralWidth = episodeNumeralWidth(context, shown);
       String range(int b) {
         final (first, last) = view.range(b);
         return first == last ? '$first' : l10n.episodeRange(first, last);
       }
 
-      Widget chips(int count, Widget Function(int i) chip) => SizedBox(
-        height: 36,
-        child: DesktopRowScroller(
-          arrowInset: 0,
-          backdrop: MarqueeColors.night,
-          builder: (context, controller) => ListView.separated(
-            controller: controller,
-            scrollDirection: Axis.horizontal,
-            itemCount: count,
-            separatorBuilder: (_, _) => const SizedBox(width: MarqueeSpace.s),
-            itemBuilder: (_, i) => chip(i),
-          ),
-        ),
-      );
-
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (seasons.length > 1)
-            chips(
-              seasons.length,
-              (i) => FilterPill(
-                label: l10n.seasonNumber(seasons[i]),
-                selected: seasons[i] == season,
-                onTap: () => setState(() {
-                  _season = seasons[i];
-                  _block = null;
-                }),
-              ),
+            SeasonChips(
+              seasons: seasons,
+              selected: season,
+              onSelect: (s) => setState(() {
+                _season = s;
+                _block = null;
+              }),
             ),
           if (blocks > 1) ...[
             if (seasons.length > 1) const SizedBox(height: MarqueeSpace.s),
-            _BlockChips(
+            BlockChips(
               key: ValueKey(season),
               count: blocks,
               selected: block,
@@ -190,7 +155,7 @@ class _EpisodeListState extends ConsumerState<EpisodeList> {
           ],
           const SizedBox(height: MarqueeSpace.m),
           for (final e in shown)
-            _EpisodeRow(
+            EpisodeRow(
               episode: e,
               progress: watched[e.id],
               current: e.id == widget.currentId,
@@ -224,11 +189,48 @@ class _EpisodeListState extends ConsumerState<EpisodeList> {
   }
 }
 
+/// A series' seasons to pick from, here and on its downloads' page.
+class SeasonChips extends StatelessWidget {
+  const SeasonChips({
+    super.key,
+    required this.seasons,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<int> seasons;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return SizedBox(
+      height: 36,
+      child: DesktopRowScroller(
+        arrowInset: 0,
+        backdrop: MarqueeColors.night,
+        builder: (context, controller) => ListView.separated(
+          controller: controller,
+          scrollDirection: Axis.horizontal,
+          itemCount: seasons.length,
+          separatorBuilder: (_, _) => const SizedBox(width: MarqueeSpace.s),
+          itemBuilder: (_, i) => FilterPill(
+            label: l10n.seasonNumber(seasons[i]),
+            selected: seasons[i] == selected,
+            onTap: () => onSelect(seasons[i]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The range chips of a long season, built at once (a few dozen at most) so
 /// the picked one can be scrolled into view: it can be far along (episode
 /// 1,100 of One Piece).
-class _BlockChips extends StatefulWidget {
-  const _BlockChips({
+class BlockChips extends StatefulWidget {
+  const BlockChips({
     super.key,
     required this.count,
     required this.selected,
@@ -242,10 +244,10 @@ class _BlockChips extends StatefulWidget {
   final ValueChanged<int> onSelect;
 
   @override
-  State<_BlockChips> createState() => _BlockChipsState();
+  State<BlockChips> createState() => _BlockChipsState();
 }
 
-class _BlockChipsState extends State<_BlockChips> {
+class _BlockChipsState extends State<BlockChips> {
   final _selected = GlobalKey();
 
   @override
@@ -255,7 +257,7 @@ class _BlockChipsState extends State<_BlockChips> {
   }
 
   @override
-  void didUpdateWidget(_BlockChips old) {
+  void didUpdateWidget(BlockChips old) {
     super.didUpdateWidget(old);
     // The anchor can arrive after the first frame (watch progress loads).
     if (old.selected != widget.selected) _reveal(animate: true);
@@ -302,8 +304,31 @@ class _BlockChipsState extends State<_BlockChips> {
 /// An episode row's big number: "07", "112", "1179".
 String _numeralText(Episode e) => '${e.numbering.first}'.padLeft(2, '0');
 
-class _EpisodeRow extends StatelessWidget {
-  const _EpisodeRow({
+/// How wide the number column is: it fits the widest number in [shown], so
+/// 3- and 4-digit numbers (One Piece) stay on one line and rows line up.
+double episodeNumeralWidth(BuildContext context, List<Episode> shown) {
+  // Merged like the row's Text merges it, or the measure comes up short.
+  final style = DefaultTextStyle.of(context).style
+      .merge(MarqueeText.of(context).numeral);
+  final scaler = MediaQuery.textScalerOf(context);
+  final direction = Directionality.of(context);
+  return shown.fold<double>(52, (widest, e) {
+    final painter = TextPainter(
+      text: TextSpan(text: _numeralText(e), style: style),
+      maxLines: 1,
+      textDirection: direction,
+      textScaler: scaler,
+    )..layout();
+    final width = painter.width.ceilToDouble();
+    painter.dispose();
+    return math.max(widest, width);
+  });
+}
+
+/// One episode: its big number, its label and how far it was watched.
+class EpisodeRow extends StatelessWidget {
+  const EpisodeRow({
+    super.key,
     required this.episode,
     required this.numeralWidth,
     required this.onTap,
@@ -311,9 +336,22 @@ class _EpisodeRow extends StatelessWidget {
     this.progress,
     this.current = false,
     this.trailing,
+    this.onMenu,
+    this.file,
+    this.problem,
   });
 
   final List<ContextMenuItem> Function()? menu;
+
+  /// A long press (Downloads: the picker).
+  final VoidCallback? onMenu;
+
+  /// Downloads: the file ("1080p", "184 MB") in place of the length, with
+  /// whether it was watched. In parts: joined twice, they swap in Arabic.
+  final List<String>? file;
+
+  /// Downloads: what's wrong with the file, in `ember`, instead.
+  final String? problem;
   final Episode episode;
   final Widget? trailing;
   final WatchProgress? progress;
@@ -334,6 +372,8 @@ class _EpisodeRow extends StatelessWidget {
       padding: const EdgeInsetsDirectional.symmetric(vertical: 2),
       child: Pressable(
         onTap: onTap,
+        onLongPress: onMenu,
+        onSecondaryTap: onMenu,
         menu: menu,
         borderRadius: const BorderRadius.all(MarqueeRadius.card),
         builder: (context, s) => StateLayer(
@@ -384,7 +424,23 @@ class _EpisodeRow extends StatelessWidget {
                           ],
                         ],
                       ),
-                      if (started)
+                      if (problem case final problem?)
+                        Text(
+                          problem,
+                          style: text.caption.copyWith(
+                            color: MarqueeColors.ember,
+                          ),
+                        )
+                      else if (file case final file?)
+                        Text(
+                          context.joinMeta([
+                            ...file,
+                            if (started) minutesLeft(l10n, progress.remaining),
+                            if (finished) l10n.episodeWatched,
+                          ]),
+                          style: text.caption,
+                        )
+                      else if (started)
                         Text(
                           minutesLeft(l10n, progress.remaining),
                           style: text.caption,

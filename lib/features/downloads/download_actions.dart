@@ -700,3 +700,35 @@ Future<bool> confirmDeleteTitle(
   await ref.read(downloadsRepositoryProvider).deleteTitle(titleId);
   return true;
 }
+
+/// Asks, then deletes [episodes], one season's finished downloads.
+Future<void> confirmDeleteSeason(
+  BuildContext context,
+  WidgetRef ref,
+  List<Download> episodes,
+) async {
+  final l10n = AppLocalizations.of(context);
+  final first = episodes.first;
+  final sure = await showConfirm(
+    context,
+    title: l10n.downloadDeleteSeasonQuestion(first.season!),
+    subject: context.titleOf(first.item),
+    message: downloadsSummary(context, episodes),
+    action: l10n.deleteAction,
+    keep: l10n.keepIt,
+  );
+  if (!sure) return;
+  await ref.read(downloadsRepositoryProvider).deleteEach([
+    for (final d in episodes) d.videoId,
+  ]);
+}
+
+/// "9 episodes · 2.2 GB".
+String downloadsSummary(BuildContext context, List<Download> episodes) {
+  final l10n = AppLocalizations.of(context);
+  final bytes = episodes.fold<int>(0, (a, d) => a + (d.totalBytes ?? 0));
+  return context.joinMeta([
+    l10n.downloadEpisodeCount(episodes.length),
+    if (bytes > 0) formatBytes(l10n, bytes),
+  ]);
+}

@@ -781,6 +781,19 @@
   "@downloadDeleteAllQuestion": {
     "description": "Asks before deleting every downloaded episode of a series; the series' name is under it"
   },
+  "downloadDeleteSeason": "Delete season",
+  "@downloadDeleteSeason": {
+    "description": "Removes the downloaded episodes of one season"
+  },
+  "downloadDeleteSeasonQuestion": "Delete season {number}?",
+  "@downloadDeleteSeasonQuestion": {
+    "description": "Asks before deleting one season's downloaded episodes; the series' name, their number and size are under it",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "downloadDeleteAllShort": "Delete all",
   "@downloadDeleteAllShort": {
     "description": "downloadDeleteAll on a button under the episodes themselves, beside downloadGoToSeries: keep it short"
@@ -1280,8 +1293,8 @@
   "@tvDeleteQuestion": {"description": "TV: asked before deleting a finished download"},
   "tvDownloadingPercent": "Downloading · {percent}%",
   "@tvDownloadingPercent": {"description": "TV: a running download", "placeholders": {"percent": {"type": "int"}}},
-  "tvWatched": "watched",
-  "@tvWatched": {"description": "TV episode row: an episode watched to the end"},
+  "episodeWatched": "watched",
+  "@episodeWatched": {"description": "An episode watched to the end: the TV's episode row, and after its size in Downloads"},
   "tvDownloadSeasonNumber": "Download season {number}",
   "@tvDownloadSeasonNumber": {"description": "TV episodes pane: downloads every episode of that season", "placeholders": {"number": {"type": "int"}}},
   "tvPlayerVideo": "Video",

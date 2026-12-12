@@ -3,12 +3,16 @@ import 'dart:io';
 import 'package:cinemakom/app/shell/floating_tab_bar.dart';
 import 'package:cinemakom/app/app.dart';
 import 'package:cinemakom/app/router.dart';
+import 'package:cinemakom/app/widgets/controls.dart';
+import 'package:cinemakom/app/widgets/media_image.dart';
 import 'package:cinemakom/core/downloads/downloader.dart';
 import 'package:cinemakom/core/network/api_endpoints.dart';
 import 'package:cinemakom/core/storage/preferences.dart';
 import 'package:cinemakom/data/models/download.dart';
 import 'package:cinemakom/data/models/localized_text.dart';
+import 'package:cinemakom/data/models/watch_progress.dart';
 import 'package:cinemakom/data/repositories/download_store.dart';
+import 'package:cinemakom/data/repositories/library_repository.dart';
 import 'package:cinemakom/features/details/details_screen.dart';
 import 'package:cinemakom/features/downloads/downloads_screen.dart';
 import 'package:cinemakom/features/player/player_screen.dart';
@@ -198,8 +202,131 @@ void main() {
     await tester.tap(find.text('Friends'));
     await tester.pumpAndSettle();
     expect(find.byType(SavedSeriesScreen), findsOneWidget);
-    expect(find.text('Season 1 · Episode 1'), findsOneWidget);
-    expect(find.text('Season 1 · Episode 2'), findsOneWidget);
+    expect(find.text('Season 1'), findsOneWidget);
+    expect(find.text('2 episodes · 4.0 GB'), findsOneWidget);
+    expect(find.text('Episode 1'), findsOneWidget);
+    expect(find.text('Episode 2'), findsOneWidget);
+    // The only season: nothing to switch to, and Delete all is enough.
+    expect(find.byType(FilterPill), findsNothing);
+    expect(find.byTooltip('Delete season'), findsNothing);
+  });
+
+  // The owner, 2026-12-12: two seasons were one long list.
+  group('a downloaded series with two seasons', () {
+    MemoryDownloadStore twoSeasons(String dir) => MemoryDownloadStore([
+      for (final (season, episodes) in [(2, 2), (3, 3)])
+        for (var e = 1; e <= episodes; e++)
+          _row(
+            's${season}e$e',
+            titleId: '4328',
+            title: 'Friends',
+            season: season,
+            episode: e,
+            dir: dir,
+          ),
+    ]);
+    WatchProgress seen(String id, int season, int episode, int minutes) =>
+        WatchProgress(
+          videoId: id,
+          seriesId: '4328',
+          season: season,
+          episode: episode,
+          position: Duration(minutes: minutes),
+          duration: const Duration(minutes: 20),
+          updatedAt: DateTime(2026, 12, 1, episode),
+          title: const LocalizedText(en: 'Friends'),
+          kind: VideoKind.series,
+        );
+
+    testWidgets('shows one at a time, its poster once', (tester) async {
+      await pumpApp(tester, downloads: twoSeasons(_dir));
+      await _openDownloads(tester);
+      await tester.tap(find.text('Friends'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 episodes · 4.0 GB'), findsOneWidget);
+      expect(find.text('Episode 3'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(SavedSeriesScreen),
+          matching: find.byType(MediaImage),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(FilterPill, 'Season 3'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 episodes · 6.0 GB'), findsOneWidget);
+      expect(find.text('Episode 3'), findsOneWidget);
+    });
+
+    testWidgets('opens on the season being watched and shows how far', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        downloads: twoSeasons(_dir),
+        library: MemoryLibraryRepository([
+          seen('s3e1', 3, 1, 20),
+          seen('s3e2', 3, 2, 10),
+        ]),
+      );
+      await _openDownloads(tester);
+      await tester.tap(find.text('Friends').last);
+      await tester.pumpAndSettle();
+      expect(find.text('3 episodes · 6.0 GB'), findsOneWidget);
+      expect(find.text('1080p · 2.0 GB · watched'), findsOneWidget);
+      expect(find.text('1080p · 2.0 GB · 10 min left'), findsOneWidget);
+      expect(find.text('1080p · 2.0 GB'), findsOneWidget);
+    });
+
+    testWidgets('deletes one season, after asking', (tester) async {
+      final store = twoSeasons(
+        Directory.systemTemp.createTempSync('dl-season').path,
+      );
+      await pumpApp(tester, downloads: store);
+      await _openDownloads(tester);
+      await tester.tap(find.text('Friends'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Delete season'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete season 2?'), findsOneWidget);
+      await tester.tap(find.text('Keep it'));
+      await tester.pumpAndSettle();
+      expect(store.rows, hasLength(5));
+
+      await tester.tap(find.byTooltip('Delete season'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await _io(tester);
+      await tester.pumpAndSettle();
+      expect(store.rows.keys, {'s3e1', 's3e2', 's3e3'});
+      // What's left is on screen.
+      expect(find.text('3 episodes · 6.0 GB'), findsOneWidget);
+      expect(find.byType(FilterPill), findsNothing);
+    });
+
+    for (final language in ['en', 'ar']) {
+      testWidgets('fits a phone at 2× text ($language)', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpApp(
+          tester,
+          width: 360,
+          store: MemoryPreferenceStore({PreferenceKeys.language: language}),
+          downloads: twoSeasons(_dir),
+        );
+        await tapTab(tester, language == 'ar' ? 'التنزيلات' : 'Downloads');
+        await tester.tap(find.text('Friends'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SavedSeriesScreen), findsOneWidget);
+        if (language == 'ar') {
+          // Each part isolated once: joined twice, the size came first.
+          expect(
+            tester.widget<Text>(find.textContaining('1080p').first).data,
+            startsWith('\u20681080p\u2069 · '),
+          );
+        }
+      });
+    }
   });
 
   testWidgets('cancel asks first; a series row long-presses to delete all', (
@@ -661,7 +788,7 @@ void main() {
     final go = find.widgetWithText(OutlinedButton, 'Go to series');
     final deleteAll = find.widgetWithText(OutlinedButton, 'Delete all');
     expect(tester.getSize(go), tester.getSize(deleteAll));
-    await tester.longPress(find.text('Season 1 · Episode 1'));
+    await tester.longPress(find.text('Episode 1'));
     await tester.pumpAndSettle();
     expect(find.text('Details'), findsOneWidget);
     expect(find.text('Go to series'), findsOneWidget); // the screen's button

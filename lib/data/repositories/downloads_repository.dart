@@ -2175,6 +2175,16 @@ class DownloadsRepository {
     }
   });
 
+  /// Removes these downloads and their files (a season's episodes).
+  Future<void> deleteEach(Iterable<String> videoIds) {
+    final ids = videoIds.toList();
+    return _serial(() async {
+      for (final id in ids) {
+        await _delete(id);
+      }
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // Playing
 
