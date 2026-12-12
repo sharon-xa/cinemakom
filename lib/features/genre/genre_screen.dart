@@ -83,18 +83,13 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
                   overflowSpacing: MarqueeSpace.s,
                   alignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Shrinks only when the labels don't fit (as Library's).
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Segmented(
-                        segments: [
-                          (VideoKind.movies, l10n.kindMovies),
-                          (VideoKind.series, l10n.kindSeries),
-                        ],
-                        selected: _kind,
-                        onChanged: (k) => setState(() => _kind = k),
-                      ),
+                    Segmented(
+                      segments: [
+                        (VideoKind.movies, l10n.kindMovies),
+                        (VideoKind.series, l10n.kindSeries),
+                      ],
+                      selected: _kind,
+                      onChanged: (k) => setState(() => _kind = k),
                     ),
                     OutlinedButton.icon(
                       onPressed: () async {
