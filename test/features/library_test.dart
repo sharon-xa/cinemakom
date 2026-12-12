@@ -2,10 +2,12 @@ import 'package:cinemakom/app/shell/floating_tab_bar.dart';
 import 'package:cinemakom/app/app.dart';
 import 'package:cinemakom/app/router.dart';
 import 'package:cinemakom/app/widgets/poster_card.dart';
+import 'package:cinemakom/app/widgets/progress_line.dart';
 import 'package:cinemakom/core/network/api_endpoints.dart';
 import 'package:cinemakom/data/models/localized_text.dart';
 import 'package:cinemakom/data/models/media_item.dart';
 import 'package:cinemakom/data/models/watch_progress.dart';
+import 'package:cinemakom/data/repositories/download_store.dart';
 import 'package:cinemakom/data/repositories/library_repository.dart';
 import 'package:cinemakom/features/details/details_screen.dart';
 import 'package:cinemakom/features/library/widgets/continue_card.dart';
@@ -30,6 +32,19 @@ WatchProgress _finishedEpisode({int at = 5}) => WatchProgress(
   position: _min * 99,
   duration: _min * 100,
   updatedAt: DateTime(2026, 11, 19, 12, at),
+  title: const LocalizedText(en: 'Friends'),
+  kind: VideoKind.series,
+);
+
+/// Friends, Season 2 Episode 1, 10 minutes left.
+WatchProgress _startedEpisode() => WatchProgress(
+  videoId: '4401',
+  seriesId: '4328',
+  season: 2,
+  episode: 1,
+  position: _min * 90,
+  duration: _min * 100,
+  updatedAt: DateTime(2026, 11, 19, 12),
   title: const LocalizedText(en: 'Friends'),
   kind: VideoKind.series,
 );
@@ -153,6 +168,173 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Friends'), findsOneWidget);
   });
+
+  for (final (progress, goTo, other) in [
+    (_finishedEpisode(), 'Go to series', 'Go to movie'),
+    (_movie(), 'Go to movie', 'Go to series'),
+  ]) {
+    testWidgets("a long press goes to the title's page, on Home and in the "
+        'Library ($goTo)', (tester) async {
+      await pumpApp(tester, library: MemoryLibraryRepository([progress]));
+      Future<void> goToTitle() async {
+        final card = find.byType(ContinueCard);
+        await tester.ensureVisible(card);
+        await tester.pumpAndSettle();
+        await tester.longPress(card);
+        await tester.pumpAndSettle();
+        expect(find.text(other), findsNothing);
+        await tester.tap(find.text(goTo));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsScreen), findsOneWidget);
+        expect(find.byType(PlayerScreen), findsNothing);
+      }
+
+      await goToTitle();
+      await _openLibrary(tester);
+      await goToTitle();
+    });
+  }
+
+  testWidgets("a long press's Play plays, as a tap on Home does", (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      width: 1280,
+      height: 800,
+      library: MemoryLibraryRepository([_movie()]),
+    );
+    await _openLibrary(tester);
+    await tester.longPress(find.text('Eve of Destruction'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final player = tester.widget<PlayerScreen>(find.byType(PlayerScreen));
+    expect(player.request.item.id, '3119279');
+  });
+
+  /// Opens the card of [title] from its "⋯" and picks [row].
+  Future<void> pick(WidgetTester tester, String title, String row) async {
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(ContinueCard, title),
+        matching: find.byTooltip('More options'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(row));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Remove can be undone, and its message goes by itself', (
+    tester,
+  ) async {
+    final library = MemoryLibraryRepository([_movie()]);
+    await pumpApp(tester, library: library);
+    await _openLibrary(tester);
+    await pick(tester, 'Eve of Destruction', 'Remove from Continue watching');
+    expect(find.byType(ContinueCard), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ContinueCard), findsOneWidget);
+    expect(library.hidden, isEmpty);
+
+    await pick(tester, 'Eve of Destruction', 'Remove from Continue watching');
+    expect(find.text('Undo'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsNothing);
+    expect(find.byType(ContinueCard), findsNothing);
+  });
+
+  testWidgets('Mark as watched: a movie leaves, Undo puts it back where it '
+      'was', (tester) async {
+    final library = MemoryLibraryRepository([_movie()]);
+    await pumpApp(tester, library: library);
+    await _openLibrary(tester);
+    await pick(tester, 'Eve of Destruction', 'Mark as watched');
+    expect(find.byType(ContinueCard), findsNothing);
+    expect(library.rows['3119279']!.isFinished, isTrue);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('14 min left'), findsOneWidget);
+    expect(library.rows['3119279']!.position, _min * 86);
+  });
+
+  testWidgets('Mark as watched: a series goes on to its next episode, which '
+      "can't be marked", (tester) async {
+    await pumpApp(
+      tester,
+      library: MemoryLibraryRepository([_startedEpisode()]),
+    );
+    await _openLibrary(tester);
+    expect(find.text('Season 2 · Episode 1'), findsOneWidget);
+    await pick(tester, 'Friends', 'Mark as watched');
+    expect(find.text('Up next · Season 3 · Episode 1'), findsOneWidget);
+    await tester.longPress(find.text('Friends'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mark as watched'), findsNothing);
+  });
+
+  for (final (progress, title, id) in [
+    (_movie(), 'Eve of Destruction', '3119279'),
+    // Up next: the episode after the finished one.
+    (_finishedEpisode(), 'Friends', '5834'),
+    (_startedEpisode(), 'Friends', '4401'),
+  ]) {
+    testWidgets('Download gets what the card plays ($id)', (tester) async {
+      final api = fixtureApi();
+      final downloads = MemoryDownloadStore();
+      await pumpApp(
+        tester,
+        api: api,
+        library: MemoryLibraryRepository([progress]),
+        downloads: downloads,
+      );
+      await _openLibrary(tester);
+      await pick(tester, title, 'Download');
+      expect(find.text('Download quality'), findsOneWidget);
+      await tester.tap(find.textContaining('1080p').last);
+      await tester.pumpAndSettle();
+      expect(downloads.rows.keys, [id]);
+    });
+  }
+
+  testWidgets('the title has the whole width, the buttons under it', (
+    tester,
+  ) async {
+    await pumpApp(tester, library: MemoryLibraryRepository([_movie()]));
+    await _openLibrary(tester);
+    final card = tester.getRect(find.byType(ContinueCard));
+    final title = tester.renderObject<RenderBox>(
+      find.text('Eve of Destruction'),
+    );
+    expect(title.constraints.maxWidth, card.width - 2 * 8 - 56 - 12);
+    final bottom = tester.getRect(find.text('Eve of Destruction')).bottom;
+    for (final button in ['More options', 'Play']) {
+      final rect = tester.getRect(find.byTooltip(button));
+      expect(rect.top, greaterThanOrEqualTo(bottom));
+      expect(rect.bottom, lessThanOrEqualTo(card.bottom));
+    }
+    // What's left of the bar shows too, not only its filled part.
+    expect(tester.getSize(find.byType(ProgressLine)).width, greaterThan(100));
+  });
+
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('continue cards fit $scale× text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(
+        tester,
+        library: MemoryLibraryRepository([_movie(), _finishedEpisode()]),
+      );
+      await tester.ensureVisible(find.byType(ContinueCard).first);
+      await tester.pumpAndSettle();
+      await _openLibrary(tester);
+      expect(find.byType(ContinueCard), findsNWidgets(2));
+    });
+  }
 
   // On Linux and Windows a right-click shows the pointer menu instead
   // (test/desktop/menus_test.dart).

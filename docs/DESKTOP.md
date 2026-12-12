@@ -40,7 +40,7 @@ The right-click menus, asked one by one (2026-12-01, K5):
 10. **A series poster's Play does what Details' Play does:** resume the episode you were on, or the next one after a finished episode, else S1E1. It loads the episode list first.
 11. **No Download on a series poster.** Series posters get Open, Play and Favorite; episodes and seasons download from Details (and an episode row's own right-click offers Download).
 12. **Downloads rows: the same actions, at the pointer.** On desktop a right-click shows the choices of today's download dialog as the pointer menu. The "…" button and a phone's long press keep the dialog.
-13. **Continue cards: Play, Open, Remove.** A right-click on a Continue card (Home's row and Library) offers Play (as a click on Home does), Open (the title's Details) and Remove from Continue watching.
+13. **Continue cards: Play, Open, Remove.** A right-click on a Continue card (Home's row and Library) offers Play (as a click on Home does), Open (the title's Details) and Remove from Continue watching. *(2026-12-12: also Mark as watched and Download, §5.7.)*
 14. **The hero banner gets the poster menu:** Open, Play (what the banner's own Play does: a series' linked episode), Favorite, and Download for a movie.
 
 ## 3. The rules (what must always be true)
@@ -131,7 +131,7 @@ New constants in `MarqueeSpace`: `measure` (~70 characters of `body`) and `readi
 - Posters and the hero: `titleMenu` (`lib/features/details/title_menu.dart`). Open does what the card's click does (a search result also remembers the search). Download (movies) reads like Details' pill ("Downloaded", "Downloading 40%"), and for a started one opens its download dialog, as the pill does.
 - A series' Play (decision 10, `playTitle`) loads the episode list and the series' progress, then plays what Details' Play would (`playTarget`). The load takes a moment with nothing on screen; a failure shows the error in a snack bar.
 - Episode rows (Details only, not the player's episode panel): Play and Download (or what the download is doing).
-- Continue cards: Play, Open and Remove from Continue watching; Remove acts at once (choosing it in the menu is the confirmation).
+- Continue cards: Play, Open, Mark as watched, Download and Remove from Continue watching (`continueMenu`, `lib/features/library/continue_menu.dart`; Mark as watched and Download added 2026-12-12). Remove and Mark as watched act at once, with Undo in the message.
 - Download rows: the same choices as their dialog (`downloadContextMenu`, sharing `_downloadChoices` with `showDownloadMenu`); a series row offers Delete all episodes, which still asks.
 
 ## 6. Tests

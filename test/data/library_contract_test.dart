@@ -153,6 +153,14 @@ void _contract(String name, LibraryRepository Function() make) {
         expect(await repo.progress('e1'), isNotNull);
         expect((await repo.watchSeries('s1').first).length, 1);
 
+        // Undo brings it back as it was; hiding it again works.
+        await repo.showInContinue('s1');
+        expect((await repo.watchContinue().first).map((r) => r.videoId), [
+          'm',
+          'e1',
+        ]);
+        await repo.hideFromContinue('s1');
+
         // Watching another episode later brings the series back.
         final later = DateTime.now().toUtc().add(const Duration(hours: 1));
         await repo.save(

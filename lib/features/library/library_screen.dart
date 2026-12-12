@@ -10,6 +10,7 @@ import '../../app/widgets/paged_grid.dart';
 import '../../app/widgets/tab_page.dart';
 import '../../data/repositories/library_repository.dart';
 import 'library_providers.dart';
+import 'continue_menu.dart';
 import 'widgets/continue_card.dart';
 import '../../app/widgets/page_end.dart';
 
@@ -95,9 +96,11 @@ class _ContinueList extends ConsumerWidget {
             pageEndSpace(context),
           ),
           sliver: SliverGrid.builder(
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 560,
-              mainAxisExtent: 100,
+              mainAxisExtent: ContinueCard.heightFor(
+                MediaQuery.textScalerOf(context),
+              ),
               crossAxisSpacing: MarqueeSpace.m,
               mainAxisSpacing: MarqueeSpace.m,
             ),

@@ -79,6 +79,22 @@ class WatchProgress {
     kind: kind ?? (isSeries ? VideoKind.series : VideoKind.movies),
   );
 
+  /// This one watched to the end ("Mark as watched"). It keeps its time, so
+  /// the title keeps its place in Continue watching.
+  WatchProgress asWatched() => WatchProgress(
+    videoId: videoId,
+    seriesId: seriesId,
+    season: season,
+    episode: episode,
+    position: duration,
+    duration: duration,
+    updatedAt: updatedAt,
+    title: title,
+    posterUrl: posterUrl,
+    kind: kind,
+    finished: true,
+  );
+
   @override
   String toString() =>
       'WatchProgress($videoId, $position / $duration, finished: $isFinished)';

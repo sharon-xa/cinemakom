@@ -31,6 +31,9 @@ abstract interface class LibraryRepository {
   /// is watched again. Its history stays.
   Future<void> hideFromContinue(String titleId);
 
+  /// Undoes [hideFromContinue].
+  Future<void> showInContinue(String titleId);
+
   /// Favorites, the last added first.
   Stream<List<MediaItem>> watchFavorites();
 
@@ -192,6 +195,11 @@ class DriftLibraryRepository implements LibraryRepository {
           ContinueHiddenCompanion.insert(titleId: titleId, hiddenAt: at),
         );
   }
+
+  @override
+  Future<void> showInContinue(String titleId) => (_db.delete(
+    _db.continueHidden,
+  )..where((t) => t.titleId.equals(titleId))).go();
 
   static MediaItem _favoriteFromRow(FavoriteRow r) => MediaItem(
     id: r.titleId,
@@ -393,6 +401,12 @@ class MemoryLibraryRepository implements LibraryRepository {
         ?.updatedAt;
     final now = DateTime.now();
     hidden[titleId] = newest != null && newest.isAfter(now) ? newest : now;
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> showInContinue(String titleId) async {
+    hidden.remove(titleId);
     _changes.add(null);
   }
 

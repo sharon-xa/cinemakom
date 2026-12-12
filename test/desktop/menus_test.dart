@@ -482,7 +482,7 @@ void main() {
     expect(find.text('Download quality'), findsOneWidget);
   }, variant: _desktop);
 
-  testWidgets('a Continue card offers Play, Open and Remove (decision 13)', (
+  testWidgets('a Continue card offers its menu at the pointer (decision 13)', (
     tester,
   ) async {
     final library = MemoryLibraryRepository([_movieProgress()]);
@@ -491,7 +491,13 @@ void main() {
     await tester.pumpAndSettle();
     final card = find.byType(ContinueCard);
     await _rightClick(tester, card);
-    expect(_rows(tester), ['Play', 'Open', 'Remove from Continue watching']);
+    expect(_rows(tester), [
+      'Play',
+      'Open',
+      'Mark as watched',
+      'Download',
+      'Remove from Continue watching',
+    ]);
     await _choose(tester, 'Open');
     await tester.pumpAndSettle();
     expect(find.byType(DetailsScreen), findsOneWidget);

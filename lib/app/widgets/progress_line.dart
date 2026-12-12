@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/marquee_colors.dart';
 
 /// How much was watched: a 3 px `bulb` bar on a `velvet` track (DESIGN.md
-/// §5). [value] is 0–1. It fills from the start edge.
+/// §5), as wide as it can be. [value] is 0–1. It fills from the start edge.
 class ProgressLine extends StatelessWidget {
   const ProgressLine({
     super.key,
@@ -22,6 +22,8 @@ class ProgressLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
+    // Or it shrinks to its filled part, and what's left doesn't show.
+    width: double.infinity,
     height: 3,
     child: DecoratedBox(
       decoration: BoxDecoration(

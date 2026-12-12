@@ -429,6 +429,22 @@
   "@removeFromContinue": {
     "description": "Continue card menu: hides the title until it is watched again"
   },
+  "markWatched": "Mark as watched",
+  "@markWatched": {
+    "description": "Continue card menu: counts the movie or episode as watched to the end"
+  },
+  "markedWatched": "Marked as watched",
+  "@markedWatched": {
+    "description": "Message after Mark as watched, beside Undo"
+  },
+  "removedFromContinue": "Removed from Continue watching",
+  "@removedFromContinue": {
+    "description": "Message after Remove from Continue watching, beside Undo"
+  },
+  "undo": "Undo",
+  "@undo": {
+    "description": "Button in a message: takes back what was just done"
+  },
   "continueEmpty": "Movies and episodes you start watching show up here.",
   "@continueEmpty": {
     "description": "Library: empty Continue watching"
@@ -634,11 +650,11 @@
   },
   "downloadGoToMovie": "Go to movie",
   "@downloadGoToMovie": {
-    "description": "Download menu action: opens the downloaded movie's page"
+    "description": "Menu action on a download or a Continue card: opens the movie's page"
   },
   "downloadGoToSeries": "Go to series",
   "@downloadGoToSeries": {
-    "description": "Download menu action: opens the page of the series a downloaded episode belongs to"
+    "description": "Menu action on a download or a Continue card: opens the page of the series the episode belongs to"
   },
   "downloadOpenWith": "Open with…",
   "@downloadOpenWith": {

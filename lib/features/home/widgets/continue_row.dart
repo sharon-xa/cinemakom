@@ -15,7 +15,6 @@ class ContinueRow extends ConsumerWidget {
   const ContinueRow({super.key});
 
   static const _cardWidth = 300.0;
-  static const _cardHeight = 100.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,7 +37,7 @@ class ContinueRow extends ConsumerWidget {
             ),
           ),
           SizedBox(
-            height: _cardHeight,
+            height: ContinueCard.heightFor(MediaQuery.textScalerOf(context)),
             child: DesktopRowScroller(
               itemExtent: _cardWidth,
               spacing: MarqueeSpace.m,
