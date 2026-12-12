@@ -185,8 +185,8 @@ Never run on Windows yet: the join (the first range renamed over the destination
 
 ## 4. The Android phone (OnePlus, Android 15)
 
-**Where it stands (2026-12-12, `cf9eb4d`; a release built from the same code is on the phone):** the automatic checks pass, and so do P-9, P-10, P-11, P-13, P-17 and P-27 by hand. Left:
-- **An agent can do alone**, with the phone unlocked and plugged in: P-8, P-15, P-20, P-22, P-23, P-24, P-25, P-28; and P-16, which restarts the phone (ask the owner first).
+**Where it stands (2026-12-12; the release on the phone is `2f0a9fb`, with patch Z and the season page):** the automatic checks pass, and so do P-9, P-10, P-11, P-13, P-17 and P-27 by hand. Left:
+- **An agent can do alone**, with the phone unlocked and plugged in: P-8, P-15, P-20, P-22, P-23, P-24, P-25, P-28, P-29; and P-16, which restarts the phone (ask the owner first).
 - **With the owner:** P-7 (a Season), P-12 (the damaged file's notification, and Arabic), P-14 (airplane mode), P-21 (another player), P-26 (sign-off).
 
 **Driving the phone through adb** (learned 2026-12-11 and 12):
@@ -194,6 +194,8 @@ Never run on Windows yet: the join (the first range renamed over the destination
 - `adb exec-out uiautomator dump /dev/tty` gives each element's text and place. Tap by text, and only after checking that the app is in front: a tap at a remembered place has hit a system dialog, the tab bar and an episode's row (which plays it, and changes the owner's Continue watching).
 - While a download's progress moves, a dump takes 5–10 s: at 30 MB/s an episode is done by then. For anything shorter than a few seconds run a loop on the phone (`adb push` a script with `input tap`), or use a test with the stand-in.
 - The engine's lines are in logcat (`TaskRunner`, `BackgroundDownloader`); the app's own are in `Android/data/io.github.sharon_xa.cinemakom/files/logs/current.log`, written a moment late.
+- `pm grant` is refused (ColorOS), so a freshly installed app can't be given its notification permission from here: the app asks and the owner taps Allow.
+- To check something native without touching the owner's downloads: a throwaway `lib/zz_*_main.dart` that calls the engine, `fvm flutter build apk --debug --target-platform android-arm64 -t` that file, installed as Cinemakom Dev beside the release app. Delete the file and uninstall the app after. (`DOWNLOADS.md` §13.35 was found and checked this way.)
 - On 2.4 GHz Wi-Fi the phone gets 10–19 MB/s, on 5 GHz up to 30: check the band before judging a speed.
 
 **Known gap (fixed 2026-12-10, patch N, DOWNLOADS.md §13.22):** an app killed mid-download **started over** on Android (T-8 on the TV saw it). Since patch N it continues from each range's bytes on the TV; P-9 checks it on the phone.
@@ -236,6 +238,7 @@ Never run on Windows yet: the join (the first range renamed over the destination
 - [ ] P-26 **Sign-off** (the owner).
 - [x] P-27 **The download speed setting** (DOWNLOADS.md §13.31): the same file at Light, Standard and Fast, one after the other, with each one's MB/s (if Fast isn't clearly faster than Standard, drop it); at Light and at Fast: pause and resume, the app killed and opened again, verified. The setting changed while one download runs and another waits: both go on, nothing starts over. — 2026-12-12 (5 GHz, about 04:30): the recovery parts pass at 2 and 6 (DOWNLOADS.md §13.31). Speed: Light 26–28 MB/s, Standard 28–30, Fast 28–30: **Fast wasn't faster**, as the CDN's cap per connection wasn't there. The owner keeps Fast (2026-12-12). Its two pause faults, and two more found while fixing them: DOWNLOADS.md §13.32, §13.33.
 - [ ] P-28 **A real title with no Arabic or English subtitles** (DOWNLOADS.md §13.34), in a folder that isn't there yet, on the release APK: it downloads, verifies and plays. (2026-12-12: proven only with the stand-in's videos, which have none.)
+- [ ] P-29 **A series' notifications and its season page** (DOWNLOADS.md §13.35, DESIGN.md §8), on the release APK with real downloads: two or more episodes of one series finish as one card with a count, which opens to them; the download still running keeps its own notification with its buttons; a tap on the card opens Downloads. Then, on episodes downloaded for the test: **Delete season** asks, deletes that season only and takes its notifications away. (2026-12-12: the card, its count and its removal seen with made-up notifications; the season page seen with two seasons, nothing deleted.)
 
 ---
 
