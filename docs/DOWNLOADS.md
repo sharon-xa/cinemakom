@@ -990,7 +990,9 @@ Three faults, all seen on the phone (`docs/DOWNLOADS_TODO.md` items 24–26):
 2. **A resume behind another download didn't wait.** The parent waited in the holding queue, but Dart resumed its ranges at once (a range holds no slot, patch 2). They ran beside the other download, against rule 11, and ended with no parent to hear it: when its turn came the parent waited for good, and so did the queue. Dart now asks first (`rangesWait`), and the parent's run asks for its ranges when it starts (`resumeChunks`).
 3. **A Pause as the last range ended** could win over the finish: "Paused" with the file whole. With every range done the run now ends as its finish says.
 
-**On the phone** (Friends 1080p, 5 GHz): E08 paused at 248 MB, E09 and E10 started, E08 resumed: 4 ranges at a time, E08's untouched until E09 was done, then finished from its bytes. E10 and E08 paused and resumed while they waited: the row said so within 0.1 s. The stuck download that the old build left finished when the new one opened, nothing downloaded again. A Pause at 702,393,724 of 702,393,724 bytes went `paused -> checking -> complete` in 34 ms; there the finish had already answered, so fault 3's own check wasn't seen to act.
+**On the phone** (Friends 1080p, 5 GHz): E08 paused at 248 MB, E09 and E10 started, E08 resumed: 4 ranges at a time, E08's untouched until E09 was done, then finished from its bytes. E10 and E08 paused and resumed while they waited: the row said so within 0.1 s. The stuck download that the old build left finished when the new one opened, nothing downloaded again. A Pause at 702,393,724 of 702,393,724 bytes went `paused -> checking -> complete` in 34 ms; there the finish had already answered.
+
+**The exact instant** *(the same day)*: `integration_test/downloads_cdn_test.dart` 10 sweeps a Pause over a download's last 600 ms in 15 ms steps. On the phone (the Dev app, the stand-in through `adb reverse`): 41 pauses, 28 of them met by the new check ("finishing instead of pausing"), 35 ended Downloaded and 6 Paused and continued, every file's MD5 right; the old runner fails it at once ("Paused, the file whole"). It found one more: the finish could say "complete" while the app's `pause` was still looking the task up, so nothing was left to answer it and the Pause took 15 s. `BackgroundFileDownloader.pause` now listens before it asks, and doesn't wait for a run that has ended.
 
 ### 13.33 A Pause before the engine knows its ranges (patch X) *(2026-12-12)*
 
@@ -998,4 +1000,10 @@ Found while trying for §13.32's last instant. A run learns its ranges from the 
 
 **Now** the Pause waits for the list: the ranges are saved and none starts. With no answer at all (the request failed) the run says paused with nothing saved, and Resume starts it. An empty list left by an older build starts over (`BackgroundFileDownloader.resume`, `determineIfResume`).
 
-**Proven:** `integration_test/downloads_cdn_test.dart` 9, on the stand-in answering 300 ms late (`?answerAfter=`): a Pause 0–500 ms after the start and again after the Resume, then to the end; it fails on the old engine. On the phone: 15 times Resume then Pause, 0.05–1 s apart, each kept its bytes, and the download finished verified. Not seen on the phone: a Pause before a new download's first answer (too quick there).
+**Proven:** `integration_test/downloads_cdn_test.dart` 9, on the stand-in answering 300 ms late (`?answerAfter=`): a Pause 0–500 ms after the start and again after the Resume, then to the end; it fails on the old engine. On the phone: 15 times Resume then Pause, 0.05–1 s apart, each kept its bytes, and the download finished verified. The same test passes on the phone, where 4 pauses came before a new download's ranges started.
+
+### 13.34 A title without subtitles couldn't download on Android (patch Y) *(2026-12-12)*
+
+Found by §13.33's test on the phone: every range failed with a file error, again and again. Since patch O the ranges write straight into the title's folder, and nothing in the engine made it: it was there only because the app saves the subtitles beside the video. So a title with no Arabic or English subtitles (or whose subtitles couldn't be fetched) never downloaded, and with subtitles the first try could fail when the ranges were quicker. Never released: v2.0.0 doesn't write in place.
+
+**Now** a range that starts a download makes the folder; one that resumes doesn't (there it's gone with the bytes). JVM test `aFreshRangeMakesTheMissingFolder`; the stand-in's videos have no subtitles, so tests 3–10 on the phone cover it.

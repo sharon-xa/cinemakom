@@ -156,6 +156,13 @@ internal class InPlaceOutputStream(
     /** Patch P: hashes the range's parts as they're written, or null */
     private val hasher: PartHasher? = null,
 ) : OutputStream() {
+    // Cinemakom (patch Y, docs/DOWNLOADS.md §13.34): a new download makes its
+    // folder. Before, only the app's subtitles made it, so a title without
+    // any failed here. Not on a resume: there it's gone with the bytes
+    init {
+        if (fresh) target.parentFile?.mkdirs()
+    }
+
     private val channel: FileChannel = FileChannel.open(
         target.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE
     )

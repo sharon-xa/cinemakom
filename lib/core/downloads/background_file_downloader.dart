@@ -87,6 +87,10 @@ class BackgroundFileDownloader implements Downloader {
   /// completed by their `paused` (or a final state).
   final _pausing = <String, Completer<void>>{};
 
+  /// Tasks whose last run has ended (complete or failed): a Pause that comes
+  /// just after that gets no `paused`, so [pause] doesn't wait for one.
+  final _ended = <String>{};
+
   /// Pauses the engine hasn't said it took yet ([pauseUnconfirmed]).
   final _unconfirmedPauses = <String>{};
 
@@ -148,7 +152,7 @@ class BackgroundFileDownloader implements Downloader {
       taskNotificationTapCallback: (task, type) => _taps.add(task.taskId),
     );
     // Lives as long as the app (the service is never disposed).
-    _fd.updates.listen(_onUpdate);
+    _fd.updates.listen(onUpdate);
     // Tracks tasks in its database, reconciles what finished while the app
     // was closed, and reschedules tasks the OS killed.
     await _fd.start();
@@ -258,10 +262,17 @@ class BackgroundFileDownloader implements Downloader {
     );
   }
 
-  void _onUpdate(TaskUpdate update) {
+  @visibleForTesting
+  void onUpdate(TaskUpdate update) {
     final id = update.task.taskId;
     switch (update) {
       case TaskStatusUpdate(:final status, :final exception):
+        // Not a cancel: the same id may already be on its way again.
+        if (status.isFinalState && status != TaskStatus.canceled) {
+          _ended.add(id);
+        } else {
+          _ended.remove(id);
+        }
         if (status == TaskStatus.paused || status.isFinalState) {
           _pausing.remove(id)?.complete();
           _unconfirmedPauses.remove(id);
@@ -479,6 +490,7 @@ class BackgroundFileDownloader implements Downloader {
   @override
   Future<bool> enqueue(DownloadJob job) async {
     _unconfirmedPauses.remove(job.taskId);
+    _ended.remove(job.taskId);
     // A task with this ID may linger from an earlier attempt.
     _stopping.remove(job.taskId);
     await _fd.database.deleteRecordWithId(job.taskId);
@@ -516,10 +528,13 @@ class BackgroundFileDownloader implements Downloader {
   /// download in ranges says so only when its chunks have stopped, which
   /// takes a moment on Android (patch L, docs/DOWNLOADS.md §13.19).
   Future<bool> pause(String taskId) async {
-    final task = await _known(taskId);
-    if (task == null) return false;
+    if (_ended.contains(taskId)) return true;
+    // Before anything is awaited: the run can end meanwhile, and says so once
+    // (docs/DOWNLOADS.md §13.32).
     final paused = _pausing.putIfAbsent(taskId, Completer<void>.new);
-    if (!await _fd.pause(task)) {
+    final task = await _known(taskId);
+    if (paused.isCompleted) return true;
+    if (task == null || !await _fd.pause(task)) {
       if (_pausing[taskId] == paused) _pausing.remove(taskId);
       return false;
     }
@@ -549,6 +564,7 @@ class BackgroundFileDownloader implements Downloader {
     DownloadTaskNotice? notice,
   }) async {
     _unconfirmedPauses.remove(taskId);
+    _ended.remove(taskId);
     final restored = await _restoreKept(taskId);
     final task = await _known(taskId);
     if (task == null || !restored) return false;

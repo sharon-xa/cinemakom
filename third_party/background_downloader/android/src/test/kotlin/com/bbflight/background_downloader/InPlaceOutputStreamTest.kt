@@ -128,4 +128,14 @@ class InPlaceOutputStreamTest {
         assertArrayEquals(source.copyOfRange(0, 10), target.readBytes())
         assertEquals(10L, marker.length())
     }
+
+    /** A title with no subtitles: nothing made its folder before the video */
+    @Test
+    fun aFreshRangeMakesTheMissingFolder() {
+        val inNewFolder = File(dir, "Films/A film/.A film 1080p.mp4.0.chunk.mp4")
+        InPlaceOutputStream(
+            target = inNewFolder, offset = 0, marker = File(dir, "new"), markerBase = 0, fresh = true
+        ).use { it.write(source, 0, 1000) }
+        assertEquals(1000L, inNewFolder.length())
+    }
 }

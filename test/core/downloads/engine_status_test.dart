@@ -375,6 +375,16 @@ void main() {
     });
   });
 
+  test('a Pause just after the run ended does not wait for a paused that '
+      'never comes (§13.32)', () async {
+    final engine = BackgroundFileDownloader(chunks: 4);
+    final task = DownloadTask(taskId: 'ended', url: 'https://x/f.mp4');
+    engine.onUpdate(TaskStatusUpdate(task, TaskStatus.complete));
+    final watch = Stopwatch()..start();
+    expect(await engine.pause('ended'), isTrue);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+  });
+
   // docs/DOWNLOADS.md §13.31.
   group('the download speed setting', () {
     DownloadJob job(int? ranges) => DownloadJob(

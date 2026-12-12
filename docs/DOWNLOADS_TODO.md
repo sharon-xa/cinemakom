@@ -205,6 +205,9 @@
 - [x] **27. A Pause just after a Resume or a start could break the download** *(found 2026-12-12 on the phone; fixed the same day, patch X, DOWNLOADS.md §13.33)*
   - **Seen:** S01E11, Pause ~0.1 s after Resume: the saved list of ranges was empty, every later Resume failed ("List is empty"), and the row went back to "Paused" with no way on. On desktop the same Pause ended as a "damaged" file.
 
+- [x] **28. A title without subtitles couldn't download on Android** *(found 2026-12-12 on the phone; fixed the same day, patch Y, DOWNLOADS.md §13.34)*
+  - **Seen:** every range failed with a file error: nothing had made the title's folder. Never in a release.
+
 ### Housekeeping
 
 - [ ] The empty `.partial/md5` folder left on the phone by the build before `6f050b2` goes with the next download's check; nothing to do unless it stays.

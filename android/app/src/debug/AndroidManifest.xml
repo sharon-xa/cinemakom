@@ -4,4 +4,9 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Debug builds only: plain http, so the download tests reach the
+         stand-in CDN on this PC (tool/cdn_stand_in.py through adb reverse,
+         docs/DOWNLOADS_TEST_PLAN.md §0.3). Release builds keep Android's
+         default, https only. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

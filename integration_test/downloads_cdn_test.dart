@@ -16,6 +16,8 @@
 //  8. A connection goes silent: it fails after 60 s and continues.
 //  9. A Pause right after a start or a Resume, before the engine knows its
 //     ranges (§13.33): it still continues to the end.
+//  10. A Pause as the last range ends (§13.32), swept in 15 ms steps: the
+//     file finishes, or is Paused and continues, never Paused when whole.
 //
 // Start the tools, then the test, away from the real app's data
 // (flutter test -d linux uses the app's own folders):
@@ -460,5 +462,65 @@ void main() {
       }
       expect(log(), isNot(contains('no paused from the engine')));
     }, timeout: const Timeout(Duration(minutes: 6)));
+
+    test('10. Pause as the last range ends: a whole file is never left '
+        'Paused', () async {
+      Future<Download> row(String id) async => (await store.get(id))!;
+
+      /// Starts [id] and returns a clock running since it did.
+      Future<Stopwatch> started(String id) async {
+        await repo.download(
+          item(id, id),
+          source: VideoSource(url: standInUrl(id), resolution: '240p'),
+        );
+        while ((await row(id)).status == DownloadStatus.queued) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        return Stopwatch()..start();
+      }
+
+      // How long it takes by itself, start to finish.
+      final times = <int>[];
+      for (var i = 0; i < 3; i++) {
+        final id = '${standInPrefix}whole$i';
+        final watch = await started(id);
+        while ((await row(id)).status == DownloadStatus.running) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        times.add(watch.elapsedMilliseconds);
+        expect((await settled(id)).$1.status, DownloadStatus.complete);
+      }
+      times.sort();
+      final usual = times[1];
+      debugPrint('[cdn] 10 unpaused: $times ms');
+
+      var finished = 0, paused = 0;
+      for (var early = 600; early >= 0; early -= 15) {
+        final id = '${standInPrefix}last$early';
+        final watch = await started(id);
+        final wait = usual - early - watch.elapsedMilliseconds;
+        if (wait > 0) await Future<void>.delayed(Duration(milliseconds: wait));
+        await repo.pause(id);
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        final after = await row(id);
+        if (after.status == DownloadStatus.paused) {
+          paused++;
+          final whole = (await fileOf(after)).existsSync();
+          expect(whole, isFalse, reason: '$early ms: Paused, the file whole');
+          await repo.resume(id);
+        } else {
+          finished++;
+        }
+        final (d, _) = await settled(id, limit: const Duration(minutes: 1));
+        expect(d.status, DownloadStatus.complete, reason: '$early ms');
+        expect(await _md5(await fileOf(d)), meta['md5']);
+        await repo.delete(id);
+      }
+      debugPrint('[cdn] 10 paused $paused, finished $finished');
+      // Both sides of the last instant were reached.
+      expect(paused, greaterThan(0));
+      expect(finished, greaterThan(0));
+      expect(log(), isNot(contains('no paused from the engine')));
+    }, timeout: const Timeout(Duration(minutes: 10)));
   });
 }

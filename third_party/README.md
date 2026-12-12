@@ -317,4 +317,9 @@ after its check (H). Everything else is upstream's:
      just after a resume) waits for them: they are saved and none starts.
      Before, the empty list was saved as the resume data, and the download
      could never continue. An empty list found on a resume starts from 0.
+  Y. (Android, 2026-12-12, docs/DOWNLOADS.md §13.34) A range that starts a
+     download in place makes the download's folder (`InPlaceOutputStream`,
+     a fresh run only). Before, the folder was there only when the app had
+     saved subtitles in it, and a title without any failed. JVM test in
+     `InPlaceOutputStreamTest`.
   Marked `Cinemakom`.
