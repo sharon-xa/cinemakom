@@ -17,6 +17,8 @@ render rows), docs/MEMORY.md (memory targets every change here must keep),
 > subtitles, Up next, the lock and Arabic over the video. **V5 (Windows,
 > 2026-12-09):** picture and sound in sync as with plain mpv, every frame
 > within one refresh at 300 and 240 Hz (§6); **left:** a 60 Hz screen.
+> **2026-12-12:** hitches were back on the laptop, and the player crashed
+> once: both fixed and measured there (§6, V6); **left:** KDE.
 
 ## 1. What the owner saw (2026-12-02)
 
@@ -142,6 +144,14 @@ tool/test_native.sh                 # the scheduler's tests (frame_schedule.h)
   `hwdec-current`. It agrees with the recordings, and needs no recorder.
   `CINEMAKOM_VIDEO_LAYER_TRACE=1` adds two lines a frame: its plan, and
   when it was shown (how long the commit took, how far off the plan).
+- **Plain mpv by the same feedback, without a recorder** (2026-12-12):
+  `WAYLAND_DEBUG=client mpv --no-config --hwdec=vaapi <file> 2> log`, then
+  the differences between the sequence numbers (the fifth and sixth
+  arguments, high and low) of its `wp_presentation_feedback.presented` lines: 2 and 3 at
+  24 fps on 60 Hz. Drop repeats of the same number (two reports a refresh).
+- **Nobody touches the laptop during a run:** on another workspace the video
+  isn't shown, so the run is void. Several runs each: a collision with
+  something that redraws once a second depends on when playback started.
 - **Recording at 240 fps** tells recorder jitter (a 7 next to a 9) from a
   hitch on a 60 Hz screen (4 = 1 refresh, 16 = 4), but it loads the laptop:
   with the AppImage's `vaapi-copy` the video itself crawled while it
@@ -288,7 +298,8 @@ on (`frame_schedule.h`: the targets smoothed by an alpha-beta filter, the
 nearest refresh with hysteresis around the midpoint) and commits it a
 *lead* before that refresh, with swap interval 0. `wp_presentation` feedback
 gives the refresh grid and moves the lead (a frame shown a refresh late
-adds an eighth of a refresh, one early takes it away): 20.8 ms on the
+adds an eighth of a refresh, one early takes it away; changed 2026-12-12,
+below): 20.8 ms on the
 laptop's Hyprland, 6.5–6.9 ms on this PC's KDE. The prototype's audio and
 display sync are gone (17–34 hitches on the laptop, against 0 for this).
 Unit tests: `tool/test_native.sh` (480 simulated display and frame-rate
@@ -573,3 +584,9 @@ the beeps clip served locally, 20 s from 20:00 each:
 ### V5: Windows
 - [x] The same measurement on the owner's Windows PC, and picture against sound (`tool/av_sync.py`: Desktop Duplication and WASAPI loopback on one clock, against plain mpv of the same build): in sync as plain mpv, every frame within one refresh at 300 and 240 Hz, 0 dropped (§6) *(2026-12-09)*
 - [ ] A 60 Hz screen (a laptop, or the main monitor set to 60 Hz): the same measurement. If it hitches: the Windows version of the idea (a DirectComposition visual or a child window for the video, under Flutter's)
+
+### V6: The laptop again (2026-12-12)
+- [x] The crash as the video appears: the layer's thread starts after the context's release (§6) *(2026-12-12, `619b751`)*
+- [x] The hitches: the hidden clocks stand still, and one late frame no longer moves the lead; 0 after the first block, as plain mpv (§6) *(2026-12-12, `619b751`)*
+- [ ] This PC (KDE, NVIDIA): the layer's log over a 4K film with the new lead, before the next release
+- [ ] The first 10 s still have 0–6 hitches a block while the film opens (plain mpv 2–3)

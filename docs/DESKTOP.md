@@ -440,6 +440,15 @@ Everything changed since §8.8 (Flutter 3.47.9 → 3.50.2, window_manager 0.7.2 
 - [x] The panel's sum cheap at any burst length *(2026-12-10)*
 - [x] The owner's check on Windows of the release build (`ec33124`, the installer), the panel on: "scrolling feels smooth now" *(2026-12-10)*
 
+### 8.14 A Caps Lock warning at each Shift (2026-12-12, Omarchy)
+
+The app's output says `synchronize_lock_states … caps_lock_state_logic_inferrence
+!= STATE_LOGIC_INFERRENCE_UNDECIDED' failed` each time Shift is released. It's
+harmless and Flutter's bug (3.50.2, `fl_key_embedder_responder.cc`): the
+keyboard option `shift:both_capslock_cancel` puts Caps Lock on Shift's second
+level, so a Shift release arrives as a Caps Lock release with no press before
+it. Shift still works. Nothing to change in the app.
+
 ## 9. Risks
 
 - **Wayland cursors.** Settled (§8.1): the app never asked for the hand, and GTK draws it on Hyprland when asked.

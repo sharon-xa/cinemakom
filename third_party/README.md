@@ -92,6 +92,11 @@ BSD-3-Clause, `LICENSE`), without its example app, tests, test server,
 `doc/`, upstream's agent and test notes, and its iOS code (Apple platforms
 aren't supported, AGENTS.md).
 
+**Not updated to 9.8.0 (2026-12-12):** since 9.7.0 Android keeps its queue,
+retries and resume data in a new native SQLite store, the code many of our
+patches change. Re-apply them as a task of its own, after F6, and repeat the
+phone checks (docs/DOWNLOADS_TEST_PLAN.md).
+
 **Changed:** one Android function, the retries, downloads in ranges
 (`ParallelDownloadTask`) on both platforms, and the app's own notification
 after its check (H). Everything else is upstream's:

@@ -695,6 +695,8 @@ void main() {
     await tester.tap(_tab('Downloads'));
     await _shot(tester, '70-phone-downloads', wait: 4000);
     // A menu, then a question: the title never looks like a row.
+    // TODO: fails since 2026-12-12: the floating tab bar covers this row, so
+    // the press misses it and no menu opens. Scroll it up first.
     await tester.longPress(find.text('Friends'));
     await _shot(tester, '75-phone-downloads-menu', wait: 800);
     await tester.tap(find.text('Delete all episodes'));
