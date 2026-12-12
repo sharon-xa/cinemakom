@@ -210,6 +210,7 @@
 
 ### Housekeeping
 
+- [ ] `test/data/downloads_repository_test.dart` "progress, then complete: playable …" failed once (2026-12-12) while a phone test and a release build ran beside the suite, then passed 4 times out of 4: probably a wait that's too short on a busy machine. Look at it if it fails again.
 - [ ] The empty `.partial/md5` folder left on the phone by the build before `6f050b2` goes with the next download's check; nothing to do unless it stays.
 - [x] ~~Push `android-fixes` to origin~~: merged into `main` with PR #17 (2026-12-12).
 
