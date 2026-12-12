@@ -140,7 +140,8 @@ tool/test_native.sh                 # the scheduler's tests (frame_schedule.h)
   wrong), pushed (ready too late for their refresh), the refresh period,
   the lead, the delay, the targets' jitter, the longest draw and mpv's
   `hwdec-current`. It agrees with the recordings, and needs no recorder.
-  `CINEMAKOM_VIDEO_LAYER_TRACE=1` adds a line a frame.
+  `CINEMAKOM_VIDEO_LAYER_TRACE=1` adds two lines a frame: its plan, and
+  when it was shown (how long the commit took, how far off the plan).
 - **Recording at 240 fps** tells recorder jitter (a 7 next to a 9) from a
   hitch on a 60 Hz screen (4 = 1 refresh, 16 = 4), but it loads the laptop:
   with the AppImage's `vaapi-copy` the video itself crawled while it
@@ -470,6 +471,31 @@ perf-test AppImage (zero-copy VA-API, PipeWire), the numbered clip:
   `omarchy-desktop-cycle4-release-v4.json`.
 - The player tests (`player_test`, `player_engine_test`) pass on this PC,
   the layer made in each.
+
+**A crash and the laptop's hitches again (2026-12-12).** The AppImage
+crashed once in 16 playbacks, and 4K had 0–26 hitches a block on the laptop
+(Hyprland 0.57.2), differing run by run; plain mpv 0–2.
+
+- **The crash:** the layer's thread took mpv's EGL context while the GTK
+  thread was still releasing it. Mesa (26.3.1) marks a context free before
+  it has let go of it, then clears the window's buffers from it, and the
+  first draw read a null framebuffer (`_mesa_bind_framebuffers`). A small
+  program with the same handover crashed at the same instruction within
+  1,000 tries; with the release finished first, 5,000 were fine. Now
+  `video_layer_start` starts the thread after the release.
+- **The hidden clocks:** the seek bar's two times kept ticking under the
+  faded controls, so Flutter presented the whole window twice a second, and
+  a frame committed next to that missed its refresh. Whether they met
+  depended on when playback started, hence good and bad runs.
+  `PlayerClock.hidden` stops them.
+- **The lead:** each late frame moved it an eighth of a refresh earlier for
+  good, so rare late frames (a busy GPU) took it to the early edge, where it
+  bounced. Now it moves half a refresh, only on three wrong frames close
+  together, and a move that had to be undone needs more the next time. It
+  settles at 18.75 ms here.
+- **Measured** with all three, 7 runs (5 in power-saver, 2 in performance):
+  0 hitches in every block after the first, 0–6 in the first. Not measured
+  on KDE yet.
 
 **V5, Windows (2026-12-09).** The owner's Windows PC (docs/DESKTOP.md
 §8.12: RTX 5070, the main monitor 1920 × 1080 at 300 Hz, a second 2560 ×

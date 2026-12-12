@@ -220,22 +220,29 @@ class Scheduler {
   int calm_frames_ = 0;
 };
 
-// How long before its refresh a frame is committed. A commit after the
-// compositor's deadline shows a refresh late, one a refresh too early shows a
-// refresh early, and the presentation feedback says which happened. So late
-// adds |up|, early takes away |down|, within [|min|, |max|].
+// How long before its refresh a frame is committed. A commit takes the
+// compositor some time (it varies) to get on screen: with less lead than that
+// the frame shows a refresh late, with a refresh more than that a refresh
+// early, and the presentation feedback says which happened. In between is
+// about a refresh of room, and the middle of it is the place to be.
+//
+// So a lead that's wrong moves half a refresh, which lands well inside, and
+// only when several frames close together say so. A frame that's late once in
+// a while was held up (a busy GPU), and more lead wouldn't have helped it:
+// moving for each of those took the lead to the early edge, where it bounced
+// (docs/PLAYER_PERF.md §6, 2026-12-12).
 class Lead {
  public:
-  Lead(int64_t initial, int64_t min, int64_t max, int64_t up, int64_t down)
-      : value_(initial), min_(min), max_(max), up_(up), down_(down) {}
+  Lead(int64_t initial, int64_t min, int64_t max, int64_t step)
+      : value_(initial), min_(min), max_(max), step_(step) {}
 
-  // For a display of this refresh period: half a refresh to start (or
-  // |initial|, if not 0), within [1 ms, 2 refreshes - 1 ms], steps of an
-  // eighth of a refresh.
+  // For a display of this refresh period: 5/8 of a refresh to start (or
+  // |initial|, if not 0), within [1 ms, 2 refreshes - 1 ms]. Not half: then
+  // the next lead would be a whole refresh, every commit right on one, where
+  // the compositor is busy and other windows commit theirs.
   static Lead for_period(int64_t period, int64_t initial = 0) {
-    const int64_t step = period / 8 > 250000 ? period / 8 : 250000;
-    return Lead(initial > 0 ? initial : period / 2, 1000000,
-                2 * period - 1000000, step, step);
+    return Lead(initial > 0 ? initial : period * 5 / 8, 1000000,
+                2 * period - 1000000, period / 2);
   }
 
   int64_t value() const { return value_; }
@@ -244,26 +251,50 @@ class Lead {
   // Returns -1 if it came early, 1 if late, 0 if on time.
   int on_presented(int64_t intended, int64_t presented, int64_t period) {
     if (period <= 0) return 0;
+    int result = 0;
     if (presented >= intended + period / 2) {
-      value_ += up_;
-      clamp();
-      return 1;
+      result = 1;
+    } else if (presented <= intended - period / 2) {
+      result = -1;
     }
-    if (presented <= intended - period / 2) {
-      value_ -= down_;
-      clamp();
-      return -1;
+    late_ = std::max(0, late_ + (result > 0 ? kWrong : -1));
+    early_ = std::max(0, early_ + (result < 0 ? kWrong : -1));
+    if (late_ > (longer_needs_ - 1) * kWrong) {
+      move(1);
+    } else if (early_ > (shorter_needs_ - 1) * kWrong) {
+      move(-1);
     }
-    return 0;
+    return result;
   }
 
  private:
-  void clamp() {
-    if (value_ > max_) value_ = max_;
-    if (value_ < min_) value_ = min_;
+  // A wrong frame counts this much, a right one takes 1 away.
+  static constexpr int kWrong = 16;
+  // This many wrong frames close together move the lead. A move that had to
+  // be undone needs four times as many the next time, so it settles; undoing
+  // one never gets harder.
+  static constexpr int kNeeded = 3;
+  static constexpr int kMostNeeded = 24;
+
+  void move(int direction) {
+    late_ = early_ = 0;
+    // Not cut to fit the range: half a step could end near an edge.
+    const int64_t to = value_ + direction * step_;
+    if (to < min_ || to > max_) return;
+    value_ = to;
+    if (direction == -last_direction_) {
+      int& undone = direction > 0 ? shorter_needs_ : longer_needs_;
+      undone = std::min(undone * 4, kMostNeeded);
+      last_direction_ = 0;  // undone: nothing left to undo
+    } else {
+      last_direction_ = direction;
+    }
   }
 
-  int64_t value_, min_, max_, up_, down_;
+  int64_t value_, min_, max_, step_;
+  int late_ = 0, early_ = 0;
+  int longer_needs_ = kNeeded, shorter_needs_ = kNeeded;
+  int last_direction_ = 0;
 };
 
 }  // namespace frame_schedule

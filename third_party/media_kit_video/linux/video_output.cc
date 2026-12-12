@@ -381,6 +381,8 @@ VideoOutput* video_output_new(FlTextureRegistrar* texture_registrar,
             
             // Restore Flutter's context
             eglMakeCurrent(flutter_display, flutter_draw_surface, flutter_read_surface, flutter_context);
+            // Cinemakom: the layer's thread takes mpv's context, released now.
+            video_layer_start(self->layer);
           } else {
             g_printerr("media_kit: VideoOutput: Failed to make isolated EGL context current. Error: 0x%x\n", eglGetError());
           }

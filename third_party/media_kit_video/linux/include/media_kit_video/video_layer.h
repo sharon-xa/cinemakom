@@ -15,10 +15,9 @@
 
 typedef struct _VideoLayer VideoLayer;
 
-// Puts a subsurface under |view|'s Flutter content and starts presenting
-// |render_context| to it from a thread of its own, with |context| (mpv's,
-// not current on any thread by the time the thread starts using it).
-// Returns NULL where it can't (not Wayland, no wl_subcompositor, no EGL
+// Puts a subsurface under |view|'s Flutter content, to present
+// |render_context| to from a thread of its own (video_layer_start), with
+// |context| (mpv's). Returns NULL where it can't (not Wayland, no wl_subcompositor, no EGL
 // surface): then use the texture. It starts hidden.
 VideoLayer* video_layer_new(FlView* view,
                             EGLDisplay display,
@@ -26,6 +25,12 @@ VideoLayer* video_layer_new(FlView* view,
                             EGLContext context,
                             mpv_handle* handle,
                             mpv_render_context* render_context);
+
+// Starts the thread. Only once |context| is current on no thread, its release
+// finished (eglMakeCurrent returned): Mesa frees a context for other threads
+// before it has let go of it, then takes the window's buffers from whichever
+// thread has it by then, and the first draw crashed (docs/PLAYER_PERF.md §6).
+void video_layer_start(VideoLayer* self);
 
 // For mpv's update callback: a frame (or a redraw) is due.
 void video_layer_wake(VideoLayer* self);

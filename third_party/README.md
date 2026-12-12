@@ -59,13 +59,17 @@ upstream's. Nothing else changed:
     commits it a lead before that refresh (swap interval 0), a whole
     number of refreshes later if frames keep coming too late (mpv on
     PulseAudio). Presentation feedback (`wp_presentation`) gives the refresh
-    grid and moves the lead. The prototype's audio and display sync are
+    grid and moves the lead (half a refresh, on repeated evidence:
+    2026-12-12). The prototype's audio and display sync are
     gone.
     `protocols/` holds the client code `wayland-scanner` 1.26 generated from
     wayland-protocols 1.45's `stable/presentation-time` (MIT): regenerate it
     rather than edit it. `CINEMAKOM_VIDEO_LAYER_TRACE=1` logs a line a frame;
     every 240 frames the layer logs what it saw (hitches, late, early,
     the lead, mpv's `hwdec-current`).
+  - **The context's handover (2026-12-12):** `video_output.cc` starts the
+    layer's thread (`video_layer_start`) only after it has released mpv's
+    context: taking it mid-release crashed in Mesa (docs/PLAYER_PERF.md §6).
   - **Finished (V3, 2026-12-07):** two channel methods in the plugin,
     `VideoOutputManager.UsesLayer` and `VideoOutputManager.SetLayerVisible`
     (through `video_output_manager_uses_layer` / `_set_layer_visible` and

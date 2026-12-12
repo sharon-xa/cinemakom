@@ -368,8 +368,68 @@ static void lead_converges(int64_t p, int64_t deadline, int64_t spread = 0,
   std::printf("lead: period %.2f ms, deadline %.2f + %.2f ms, start %.2f -> "
               "%.2f ms, %d late and %d early while settling\n",
               p / 1e6, deadline / 1e6, spread / 1e6,
-              (initial > 0 ? initial : p / 2) / 1e6, lead.value() / 1e6, late,
+              (initial > 0 ? initial : p * 5 / 8) / 1e6, lead.value() / 1e6, late,
               early);
+}
+
+// The laptop's Hyprland (docs/PLAYER_PERF.md §6, 2026-12-12): a commit takes
+// |low| to |high| to reach a refresh, and now and then (a busy GPU) far
+// longer, whatever the lead. Those frames are late and nothing helps them;
+// they mustn't move the lead to where the other frames come early.
+static void lead_ignores_spikes(int64_t p, int64_t low, int64_t high,
+                                double spikes, unsigned seed) {
+  Lead lead = Lead::for_period(p);
+  std::mt19937 rng(seed);
+  std::uniform_int_distribution<int64_t> vary(low, high);
+  std::uniform_int_distribution<int64_t> spike(high, 2 * p + high);
+  std::uniform_real_distribution<double> chance(0, 1);
+  Grid g;
+  g.base = 0;
+  g.period = p;
+  int spiked = 0, wrong = 0, early = 0;
+  for (int n = 0; n < 20000; n++) {
+    const int64_t intended = (n + 10) * 3 * p;
+    const bool busy = chance(rng) < spikes;
+    const int64_t took = busy ? spike(rng) : vary(rng);
+    const int64_t shown = g.at_or_after(intended - lead.value() + took);
+    const int result = lead.on_presented(intended, shown, p);
+    if (n < 200) continue;
+    if (busy) {
+      spiked++;
+    } else if (result != 0) {
+      wrong++;
+      if (result < 0) early++;
+    }
+  }
+  // A chance cluster of spikes may try another lead once in these 20000
+  // frames (14 minutes of film): three frames tell it to go back.
+  CHECK(wrong <= 3,
+        "%d normal frames off (%d early) around %d spikes (%.1f-%.1f ms, "
+        "seed %u, lead %.2f)",
+        wrong, early, spiked, low / 1e6, high / 1e6, seed, lead.value() / 1e6);
+}
+
+// A rough start (opening a 4K film in power-saver): for |busy| frames many
+// commits are held up, then it's calm. The lead must be back at once.
+static void lead_after_rough_start(unsigned seed) {
+  const int64_t p = 16'666'667;
+  Lead lead = Lead::for_period(p);
+  std::mt19937 rng(seed);
+  std::uniform_int_distribution<int64_t> vary(6'000'000, 12'500'000);
+  std::uniform_int_distribution<int64_t> held(20'000'000, 45'000'000);
+  std::uniform_real_distribution<double> chance(0, 1);
+  Grid g;
+  g.base = 0;
+  g.period = p;
+  int early = 0;
+  for (int n = 0; n < 2000; n++) {
+    const int64_t intended = (n + 10) * 3 * p;
+    const int64_t took = n < 120 && chance(rng) < 0.3 ? held(rng) : vary(rng);
+    const int64_t shown = g.at_or_after(intended - lead.value() + took);
+    if (lead.on_presented(intended, shown, p) < 0) early++;
+  }
+  CHECK(early <= 9, "%d frames early after a rough start (seed %u, lead %.2f)",
+        early, seed, lead.value() / 1e6);
 }
 
 static void leads() {
@@ -385,6 +445,12 @@ static void leads() {
   // Too early: a lead left from a slower display comes down.
   lead_converges(hz200, 2'000'000, 0, 9'000'000);
   lead_converges(hz60, 3'000'000, 0, 30'000'000);
+  for (unsigned seed = 1; seed <= 20; seed++) {
+    lead_ignores_spikes(hz60, 5'000'000, 8'300'000, 0.005, seed);
+    lead_ignores_spikes(hz60, 6'000'000, 12'500'000, 0.01, seed);
+    lead_ignores_spikes(hz120, 2'000'000, 4'000'000, 0.01, seed);
+    lead_after_rough_start(seed);
+  }
 }
 
 int main() {

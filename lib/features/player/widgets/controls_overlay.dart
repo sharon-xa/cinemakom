@@ -38,6 +38,7 @@ class ControlsOverlay extends StatelessWidget {
     required this.onFit,
     required this.onMore,
     required this.onScrub,
+    this.hidden = false,
     this.onEpisodes,
     this.trailing = const [],
   });
@@ -47,6 +48,9 @@ class ControlsOverlay extends StatelessWidget {
 
   /// Loading or buffering: the play button makes room for the loader.
   final bool busy;
+
+  /// Faded out (or fading): the clocks stand still.
+  final bool hidden;
   final VoidCallback onBack;
   final MenuOpener onSubtitles;
   final MenuOpener onQuality;
@@ -228,6 +232,7 @@ class ControlsOverlay extends StatelessWidget {
                 PlayerClock(
                   position: controller.position,
                   duration: state.duration,
+                  hidden: hidden,
                   style: clockStyle,
                 ),
                 const SizedBox(width: MarqueeSpace.m),
@@ -248,6 +253,7 @@ class ControlsOverlay extends StatelessWidget {
                   position: controller.position,
                   duration: state.duration,
                   remaining: true,
+                  hidden: hidden,
                   style: clockStyle.copyWith(color: MarqueeColors.dust),
                 ),
               ],

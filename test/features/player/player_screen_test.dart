@@ -152,6 +152,41 @@ void main() {
     expect(opacity(), 0);
   });
 
+  testWidgets('the clocks stand still while the controls are hidden', (
+    tester,
+  ) async {
+    final engine = FakeEngine();
+    await pumpApp(tester, engine: engine, width: 844, height: 390);
+    await openMovie(tester);
+    engine.emitReady();
+    await tester.pump();
+    engine.emitPosition(const Duration(seconds: 10));
+    await tester.pump();
+    expect(find.text('0:10'), findsOneWidget);
+
+    // Hidden: a new second draws nothing. Each redraw of the window can make
+    // a video frame miss its refresh (docs/PLAYER_PERF.md §6).
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<AnimatedOpacity>(controlsFade).opacity, 0);
+    // (The seek bar asks for one last frame when the position first moves.)
+    engine.emitPosition(const Duration(seconds: 11));
+    await tester.pump();
+    for (var second = 12; second <= 20; second++) {
+      engine.emitPosition(Duration(seconds: second));
+      await tester.idle();
+      expect(tester.binding.hasScheduledFrame, isFalse, reason: '0:$second');
+    }
+
+    // Shown again: the right time at once.
+    await tester.tapAt(const Offset(422, 120));
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.widget<AnimatedOpacity>(controlsFade).opacity, 1);
+    expect(find.text('0:20'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('the engine hears when the video is alone on screen, after the '
       'fade, and at once when something comes back over it', (tester) async {
     final engine = FakeEngine();

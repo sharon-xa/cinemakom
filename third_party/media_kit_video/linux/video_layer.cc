@@ -140,6 +140,8 @@ struct Feedback {
   int64_t intended;  // the refresh picked, 0 if none (a redraw, no grid)
   int64_t target;    // the frame's target, 0 if none
   int run;
+  int64_t committed;  // when it was committed
+  int64_t count;      // its number in the trace
 };
 
 static int64_t clock_ns(clockid_t clock) {
@@ -307,7 +309,7 @@ static void log_stats(VideoLayer* self) {
 }
 
 // A lead for this refresh period: the last video's, if it had the same, or
-// half a refresh.
+// frame_schedule.h's first guess.
 static void set_lead_period(VideoLayer* self, int64_t period) {
   // Within 1 %: the same display (some report a few ns either way).
   auto same = [](int64_t a, int64_t b) { return std::llabs(a - b) * 100 < b; };
@@ -366,6 +368,14 @@ static void feedback_presented(void* data,
     const int result = self->lead->on_presented(fb->intended, shown, period);
     if (result > 0) s.late++;
     if (result < 0) s.early++;
+    if (self->trace) {
+      // ms: from the commit to the refresh it was shown on, and that
+      // refresh against the one picked.
+      g_print("media_kit: VideoLayer: shown %" G_GINT64_FORMAT
+              " took %.2f off %+.2f\n",
+              fb->count, (shown - fb->committed) / 1e6,
+              (shown - fb->intended) / 1e6);
+    }
   }
   // How many refreshes the last frame stayed, against its length.
   if (fb->target > 0 && self->last_target > 0 && fb->run == self->last_run &&
@@ -564,7 +574,8 @@ static gboolean present(VideoLayer* self, gboolean new_frame, gint width,
     self->trace_last_target = target;
   }
   if (self->presentation != NULL) {
-    Feedback* fb = new Feedback{self, NULL, intended, target, self->run};
+    Feedback* fb = new Feedback{
+        self, NULL, intended, target, self->run, mono_ns(), self->trace_count - 1};
     fb->proxy = wp_presentation_feedback(self->presentation, self->surface);
     wp_presentation_feedback_add_listener(fb->proxy, &feedback_listener, fb);
     self->feedback->push_back(fb);
@@ -597,14 +608,9 @@ static void hide_surface(VideoLayer* self) {
 
 static gpointer render_thread(gpointer data) {
   VideoLayer* self = (VideoLayer*)data;
-  // The GTK thread lets go of the context after creating mpv's renderer.
-  gboolean current = FALSE;
-  for (int i = 0; i < 400 && !current; i++) {
-    current = eglMakeCurrent(self->display, self->egl_surface,
-                             self->egl_surface, self->context);
-    if (!current) g_usleep(5000);
-  }
-  if (!current) {
+  // Current on no other thread by now: video_layer_start's contract.
+  if (!eglMakeCurrent(self->display, self->egl_surface, self->egl_surface,
+                      self->context)) {
     g_printerr("media_kit: VideoLayer: can't make the context current: 0x%x\n",
                eglGetError());
     return NULL;
@@ -754,7 +760,7 @@ VideoLayer* video_layer_new(FlView* view,
                                      : "no wp_presentation: at the target");
 
   // The lead is made again for the period the first feedback reports
-  // (set_lead_period); until then, half GTK's refresh.
+  // (set_lead_period); until then, GTK's refresh.
   const int64_t period =
       millihertz > 0 ? static_cast<int64_t>(1e12 / millihertz) : 16666667;
   self->scheduler = new frame_schedule::Scheduler();
@@ -770,9 +776,13 @@ VideoLayer* video_layer_new(FlView* view,
   g_signal_connect(self->frame_clock, "after-paint",
                    G_CALLBACK(frame_clock_after_paint), self);
   update_geometry(self);
+  return self;
+}
+
+void video_layer_start(VideoLayer* self) {
+  if (self == NULL || self->thread != NULL) return;
   self->thread = g_thread_new("mpv-layer", render_thread, self);
   g_print("media_kit: VideoLayer: the video is in its own subsurface.\n");
-  return self;
 }
 
 void video_layer_set_visible(VideoLayer* self, gboolean visible) {
@@ -794,7 +804,7 @@ void video_layer_free(VideoLayer* self) {
   if (self == NULL) return;
   g_atomic_int_set(&self->stop, 1);
   video_layer_wake(self);
-  g_thread_join(self->thread);
+  if (self->thread != NULL) g_thread_join(self->thread);
   g_signal_handler_disconnect(self->view, self->size_handler);
   g_signal_handlers_disconnect_by_data(self->toplevel, self);
   g_signal_handlers_disconnect_by_data(self->frame_clock, self);

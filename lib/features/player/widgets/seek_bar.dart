@@ -305,19 +305,23 @@ class _SeekBarPainter extends CustomPainter {
       old.buffered != buffered;
 }
 
-/// Elapsed or remaining time, rebuilt only when the shown second changes.
+/// Elapsed or remaining time, rebuilt only when the shown second changes, and
+/// not at all while [hidden]: a redraw nobody sees still presents the whole
+/// window, and can make a video frame miss its refresh (docs/PLAYER_PERF.md §6).
 class PlayerClock extends StatefulWidget {
   const PlayerClock({
     super.key,
     required this.position,
     required this.duration,
     this.remaining = false,
+    this.hidden = false,
     this.style,
   });
 
   final ValueListenable<Duration> position;
   final Duration duration;
   final bool remaining;
+  final bool hidden;
   final TextStyle? style;
 
   @override
@@ -339,6 +343,7 @@ class _PlayerClockState extends State<PlayerClock> {
   }
 
   void _update() {
+    if (widget.hidden) return; // didUpdateWidget catches up
     final text = _format();
     if (text != _text) setState(() => _text = text);
   }
