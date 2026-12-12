@@ -43,6 +43,16 @@ class HoldingQueue(private val context: Context, private val workManager: WorkMa
     val hostByTaskId = ConcurrentHashMap<String, String>()
     val enqueuedTaskIds: MutableSet<String> = ConcurrentHashMap.newKeySet<String>()
 
+    companion object {
+        /**
+         * Cinemakom (patch W): whether a task added now has to wait: the slots
+         * are taken by others, or others are in line. Its own slot ([ownsSlot],
+         * its last run still ending) is about to be free
+         */
+        fun mustWait(slotsTaken: Int, maxConcurrent: Int, ownsSlot: Boolean, othersWaiting: Boolean) =
+            othersWaiting || slotsTaken - (if (ownsSlot) 1 else 0) >= maxConcurrent
+    }
+
     private val concurrent = AtomicInteger(0)
     // so each slot is released only once. Guarded by [stateMutex]
     private val taskIdsHoldingSlot = HashSet<String>()
@@ -199,6 +209,14 @@ class HoldingQueue(private val context: Context, private val workManager: WorkMa
         }
         return null
     }
+
+    /** Cinemakom (patch W): see the companion's; the caller holds [stateMutex] */
+    fun mustWait(taskId: String): Boolean = mustWait(
+        concurrent.get(),
+        maxConcurrent,
+        taskIdsHoldingSlot.contains(taskId),
+        queue.any { it.task.taskId != taskId && it.task.group != TaskRunner.chunkGroup }
+    )
 
     /**
      * Return list of [Task] for this [group]. If [group] is null, all tasks will be returned

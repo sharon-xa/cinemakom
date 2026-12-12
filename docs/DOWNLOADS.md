@@ -979,4 +979,23 @@ The CDN gives a connection about 4 MB/s (API.md §3), so the number of ranges se
 - **Fast wasn't faster than Standard**, and Light was only 5–10% slower: the CDN gave each connection up to 14 MB/s, not its usual ~4 (API.md §3), and something shared stopped at ~29. 6 can only help while the cap per connection is there; not measured on the phone.
 - **The Wi-Fi band mattered more:** on 2.4 GHz (20 MHz wide, a 146–243 Mbps link) 4 ranges got 10–19 MB/s earlier the same night.
 - **Recovery holds at 2 and 6:** a film at 6 kept its 6 ranges when the setting went to Light while it ran, and after a force-stop all 6 resumed from 1.25 GB; the episode queued behind it ran with 2. Light force-stopped 3 s in resumed its 2 ranges. A pause and resume at 2 and at 6 went on from the bytes. All verified, nothing read, no range file left, no crash.
-- Found on the way, at any number of ranges: `docs/DOWNLOADS_TODO.md` items 24 and 25.
+- Found on the way, at any number of ranges: `docs/DOWNLOADS_TODO.md` items 24 and 25 (§13.32).
+- The owner keeps all three choices. The row in Settings shows the name only ("Standard"); the choices say how many connections.
+
+### 13.32 Pausing a waiting or a finishing download, and a resume behind another (patch W) *(2026-12-12)*
+
+Three faults, all seen on the phone (`docs/DOWNLOADS_TODO.md` items 24–26):
+
+1. **A Pause on a waiting download took 15 s.** Android's engine answered yes for a task still in the holding queue, so the app waited for a `paused` that never came, its other controls behind it. It answers no now, as desktop does, and the app stops the task itself (decision 15: its bytes stay).
+2. **A resume behind another download didn't wait.** The parent waited in the holding queue, but Dart resumed its ranges at once (a range holds no slot, patch 2). They ran beside the other download, against rule 11, and ended with no parent to hear it: when its turn came the parent waited for good, and so did the queue. Dart now asks first (`rangesWait`), and the parent's run asks for its ranges when it starts (`resumeChunks`).
+3. **A Pause as the last range ended** could win over the finish: "Paused" with the file whole. With every range done the run now ends as its finish says.
+
+**On the phone** (Friends 1080p, 5 GHz): E08 paused at 248 MB, E09 and E10 started, E08 resumed: 4 ranges at a time, E08's untouched until E09 was done, then finished from its bytes. E10 and E08 paused and resumed while they waited: the row said so within 0.1 s. The stuck download that the old build left finished when the new one opened, nothing downloaded again. A Pause at 702,393,724 of 702,393,724 bytes went `paused -> checking -> complete` in 34 ms; there the finish had already answered, so fault 3's own check wasn't seen to act.
+
+### 13.33 A Pause before the engine knows its ranges (patch X) *(2026-12-12)*
+
+Found while trying for §13.32's last instant. A run learns its ranges from the server's first answer, or on a resume from the saved list. A Pause before that saved an empty list: on Android every later resume failed at once ("List is empty") and the row went back to Paused; on desktop the finish joined nothing and the check said **damaged**. On a weak connection that answer takes seconds, so a quick change of mind was enough.
+
+**Now** the Pause waits for the list: the ranges are saved and none starts. With no answer at all (the request failed) the run says paused with nothing saved, and Resume starts it. An empty list left by an older build starts over (`BackgroundFileDownloader.resume`, `determineIfResume`).
+
+**Proven:** `integration_test/downloads_cdn_test.dart` 9, on the stand-in answering 300 ms late (`?answerAfter=`): a Pause 0–500 ms after the start and again after the Resume, then to the end; it fails on the old engine. On the phone: 15 times Resume then Pause, 0.05–1 s apart, each kept its bytes, and the download finished verified. Not seen on the phone: a Pause before a new download's first answer (too quick there).

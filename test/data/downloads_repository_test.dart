@@ -940,6 +940,25 @@ void main() {
       },
     );
 
+    test('a pause in the last instant: the engine answers complete, and the '
+        'download is checked, not paused (TODO 24)', () async {
+      await env.start();
+      await env.repo.download(
+        movie,
+        source: await env.source('720p'),
+        bytes: 5000,
+      );
+      final job = env.downloader.enqueued.single;
+      env.downloader.send(DownloaderStatus(movie.id, DownloaderState.running));
+      await env.settle();
+      await env.repo.pause(movie.id);
+      await env.downloader.finish(job);
+      await env.settle();
+      final d = (await env.store.get(movie.id))!;
+      expect(d.status, DownloadStatus.complete);
+      expect(d.pausedByUser, isFalse);
+    });
+
     test('pause while in holding queue stops the engine task and Resume enqueues it', () async {
       await env.start();
       await env.repo.download(

@@ -121,6 +121,9 @@ class BDPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
             Collections.synchronizedSet(mutableSetOf<String>()) // <taskId>, acts as flag
         val canceledTaskIds =
             Collections.synchronizedSet(mutableSetOf<String>()) // <taskId>, acts as flag
+        // Cinemakom (patch W, docs/DOWNLOADS.md §13.32): <taskId> of downloads in
+        // ranges resumed while another runs: their ranges resume when they start
+        val waitingRangesTaskIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
         val parallelDownloadTaskWorkers =
             Collections.synchronizedMap(HashMap<String, ParallelDownloadTaskRunner>())
         val tasksToReEnqueue =
@@ -733,6 +736,7 @@ class BDPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
                     "taskForId" -> methodTaskForId(call)
                     "pause" -> methodPause(call)
                     "pauseAll" -> methodPauseAll(call)
+                    "rangesWait" -> methodRangesWait(call) // Cinemakom
                     "updateNotification" -> methodUpdateNotification(call)
                     "verdictNotification" -> methodVerdictNotification(call) // Cinemakom
                     "moveToSharedStorage" -> methodMoveToSharedStorage(call)
@@ -1161,11 +1165,38 @@ class BDPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
      * Marks the taskId for pausing
      *
      * The pause action is taken in the [TaskWorker]
+     *
+     * Cinemakom (patch W, docs/DOWNLOADS.md §13.32): false for a task still in
+     * the holding queue, as on desktop: nothing runs that could pause it, and
+     * the app waited 15 s for a `paused` that never came. Not for a chunk: it's
+     * only passing through the queue
      */
-    private fun methodPause(call: MethodCall): Boolean {
-        val taskId = call.arguments as String
-        return pauseTaskWithId(taskId)
-    }
+    private suspend fun methodPause(call: MethodCall): Boolean =
+        withContext(defaultScope.coroutineContext) {
+            val taskId = call.arguments as String
+            val held = withHoldingQueueLock { hq ->
+                hq?.taskForId(taskId)?.let { it.group != TaskRunner.chunkGroup } ?: false
+            }
+            if (held) {
+                Log.i(TAG, "Task $taskId is waiting in the HoldingQueue: not paused")
+                false
+            } else {
+                pauseTaskWithId(taskId)
+            }
+        }
+
+    /**
+     * Cinemakom (patch W): asked before a download in ranges is resumed:
+     * whether it will wait for its turn. If so its ranges wait with it: the
+     * parent's run asks for them (`resumeChunks`) when it starts
+     */
+    private suspend fun methodRangesWait(call: MethodCall): Boolean =
+        withContext(defaultScope.coroutineContext) {
+            val taskId = call.arguments as String
+            val waits = withHoldingQueueLock { hq -> hq?.mustWait(taskId) ?: false }
+            if (waits) waitingRangesTaskIds.add(taskId) else waitingRangesTaskIds.remove(taskId)
+            waits
+        }
 
     /**
      * Marks all taskIds for pausing

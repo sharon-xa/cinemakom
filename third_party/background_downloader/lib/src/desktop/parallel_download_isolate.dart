@@ -110,6 +110,12 @@ Future<void> doParallelDownloadTask(
         // the chunks of a download killed while running (chunks have no
         // records of their own on desktop); a pause or a failure replaces it
         sendPort.send(('resumeData', jsonEncode(chunks), -1, null));
+        // Cinemakom (patch X, docs/DOWNLOADS.md §13.33): a Pause that came
+        // before the server's answer: the ranges are saved, none starts.
+        if (isPaused) {
+          await processStatusUpdateInIsolate(task, TaskStatus.paused, sendPort);
+          return;
+        }
         for (final chunk in chunks) {
           // Ask main isolate to enqueue the child task. Updates related to the child
           // will be sent to this isolate (the child's metaData contains the parent taskId).
@@ -141,6 +147,12 @@ Future<void> doParallelDownloadTask(
         }
       }
     } catch (e) {
+      if (isPaused && chunks.isEmpty) {
+        // Cinemakom (patch X): paused while asking, and no answer came: there
+        // is nothing to save, so its Resume starts it.
+        await processStatusUpdateInIsolate(task, TaskStatus.paused, sendPort);
+        return;
+      }
       logError(task, e.toString());
       setTaskError(e);
       await processStatusUpdateInIsolate(task, TaskStatus.failed, sendPort);
@@ -175,6 +187,9 @@ Future<void> doParallelDownloadTask(
           responseStatusCode,
         ),
       );
+    } else if (isPaused) {
+      // Cinemakom (patch X): paused before its ranges resumed
+      pauseParallelDownloadTask(task, sendPort);
     } else {
       for (final chunk in chunks) {
         if (chunk.status != TaskStatus.complete) {
@@ -432,7 +447,17 @@ void cancelAllChunkTasks(SendPort sendPort) {
 /// To resume, we need to recreate the list of [Chunk]s and pass this with
 /// the resumed [ParallelDownloadTask], then resume each of the
 /// [DownloadTask]s. This is done in [DesktopDownloader.resume]
+///
+/// Cinemakom (patch W, docs/DOWNLOADS.md §13.32): with every chunk complete
+/// the join is running, and says how the download ended; before, "paused"
+/// could win with the file whole.
+///
+/// Cinemakom (patch X, §13.33): with no chunks yet (the server hasn't
+/// answered) the run pauses itself once it has them; before, an empty list
+/// was saved, and the download could never continue.
 void pauseParallelDownloadTask(ParallelDownloadTask task, SendPort sendPort) {
+  if (chunks.isEmpty) return;
+  if (chunks.every((chunk) => chunk.status == TaskStatus.complete)) return;
   pauseAllChunkTasks(sendPort);
   sendPort.send(('resumeData', jsonEncode(chunks), -1, null));
   _completeParallelTask(TaskStatusUpdate(task, TaskStatus.paused));

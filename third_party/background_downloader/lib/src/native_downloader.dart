@@ -32,6 +32,10 @@ abstract base class NativeDownloader extends BaseDownloader {
 
   late final SerialJobQueue<MethodCall, dynamic> _jobQueue;
 
+  /// Cinemakom (patch W): downloads whose ranges are being resumed, by
+  /// taskId: a pause waits for it.
+  final _resumingChunks = <String, Future<void>>{};
+
   /// Initializes the background channel and starts listening for messages from
   /// the native side
   @override
@@ -242,11 +246,38 @@ abstract base class NativeDownloader extends BaseDownloader {
       // resumed from its notification, as the app's own resume does
       case ('resumeFromNotification', _):
         Future.delayed(const Duration(milliseconds: 100)).then((_) async {
-          if (task is! DownloadTask ||
-              !await FileDownloader().resume(task)) {
-            log.warning('Could not resume ${task.taskId} from its notification');
+          if (task is! DownloadTask || !await FileDownloader().resume(task)) {
+            log.warning(
+              'Could not resume ${task.taskId} from its notification',
+            );
           }
         });
+
+      // Cinemakom (patch W, docs/DOWNLOADS.md §13.32): a resumed download in
+      // ranges that waited for its turn has started
+      case ('resumeChunks', final String chunksJson):
+        if (task is ParallelDownloadTask) {
+          final id = task.taskId;
+          final resuming = Future.delayed(const Duration(milliseconds: 100))
+              .then((_) async {
+                try {
+                  if (!await resumeChunkTasks(
+                    task,
+                    ResumeData(task, chunksJson),
+                  )) {
+                    log.warning('Could not resume the chunks of $id');
+                  }
+                } catch (e) {
+                  log.warning('Could not resume the chunks of $id: $e');
+                }
+              });
+          _resumingChunks[id] = resuming;
+          unawaited(
+            resuming.whenComplete(() {
+              if (_resumingChunks[id] == resuming) _resumingChunks.remove(id);
+            }),
+          );
+        }
 
       // from ParallelDownloadTask
       case ('cancelTasksWithId', final String listOfTaskIdsJson):
@@ -259,7 +290,10 @@ abstract base class NativeDownloader extends BaseDownloader {
         final listOfTasks = await JsonProcessor().decodeDownloadTaskList(
           listOfTasksJson,
         );
+        final resuming = _resumingChunks[task.taskId];
         Future.delayed(const Duration(milliseconds: 100)).then((_) async {
+          // Cinemakom (patch W): a chunk enqueued after its pause would run on
+          await resuming;
           for (final chunkTask in listOfTasks) {
             await FileDownloader().pause(chunkTask);
           }
@@ -425,6 +459,18 @@ abstract base class NativeDownloader extends BaseDownloader {
           : task;
       final taskResumeData = await getResumeData(task.taskId);
       if (taskResumeData != null) {
+        // Cinemakom (patch W, docs/DOWNLOADS.md §13.32): behind another
+        // download its ranges wait too, until its run asks for them
+        // (`resumeChunks`). Before, they ran at once beside the other's, with
+        // no run to hear them
+        final rangesWait =
+            Platform.isAndroid &&
+            task is ParallelDownloadTask &&
+            (await methodChannel.invokeMethod<bool>(
+                  'rangesWait',
+                  task.taskId,
+                ) ??
+                false);
         final notificationConfig = notificationConfigForTask(task);
         final enqueueSuccess =
             await methodChannel.invokeMethod<bool>('enqueue', [
@@ -438,7 +484,7 @@ abstract base class NativeDownloader extends BaseDownloader {
               taskResumeData.eTag,
             ]) ??
             false;
-        if (enqueueSuccess && task is ParallelDownloadTask) {
+        if (enqueueSuccess && task is ParallelDownloadTask && !rangesWait) {
           return resumeChunkTasks(task, taskResumeData);
         }
         return enqueueSuccess;

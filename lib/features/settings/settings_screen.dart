@@ -90,7 +90,7 @@ class SettingsScreen extends ConsumerWidget {
     // Phones, tablets and desktop (docs/DOWNLOADS.md §13.31).
     final speedRow = SettingsRow(
       label: l10n.settingsDownloadSpeed,
-      value: connectionsLabel(l10n, settings.downloadConnections),
+      value: connectionsName(l10n, settings.downloadConnections),
       onTap: () => pick(
         l10n.settingsDownloadSpeed,
         [

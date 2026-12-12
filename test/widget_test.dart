@@ -177,14 +177,14 @@ void main() {
       await pumpApp(tester, store: store);
       await openSettings(tester);
       await tester.scrollUntilVisible(find.text('Download speed'), 200);
-      expect(find.text('Standard (4 connections)'), findsOneWidget);
+      expect(find.text('Standard'), findsOneWidget);
 
       await tester.tap(find.text('Download speed'));
       await tester.pumpAndSettle();
       expect(find.text('Light (2 connections)'), findsOneWidget);
       await tester.tap(find.text('Fast (6 connections)'));
       await tester.pumpAndSettle();
-      expect(find.text('Fast (6 connections)'), findsOneWidget);
+      expect(find.text('Fast'), findsOneWidget);
       expect(store.values[PreferenceKeys.downloadConnections], 'fast');
     });
 

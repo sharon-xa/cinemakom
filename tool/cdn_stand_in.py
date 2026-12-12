@@ -15,7 +15,8 @@ The file is random bytes (--size-mib, a fixed seed per version). Each
 connection is throttled to --rate bytes per second (?rate= overrides it for
 one request; ?slowFrom=<byte>&slowRate=<bytes/s> throttles an answer that
 starts at or past that byte to slowRate instead: the last of a download's
-ranges finishes after the others).
+ranges finishes after the others; ?answerAfter=<ms> answers that late, as on
+a weak connection).
 
 Control (GET on the front; each answers JSON):
   /_meta                    size, etag, md5 of the file now, the node origins
@@ -182,6 +183,8 @@ class Handler(BaseHTTPRequestHandler):
     def _serve(self):
         url = urlsplit(self.path)
         q = {k: v[-1] for k, v in parse_qs(url.query).items()}
+        if 'answerAfter' in q:
+            time.sleep(float(q['answerAfter']) / 1000)
         rng = self.headers.get('Range')
         if_match = self.headers.get('If-Match')
         entry = {'at': 'node%d' % self.node, 'method': self.command,

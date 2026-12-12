@@ -301,4 +301,20 @@ after its check (H). Everything else is upstream's:
      (`InPlaceTarget.rangesFor`, used by `createChunks`), so each range
      still holds whole parts and hashes them (patch P). JVM test in
      `PartHasherTest`.
+  W. (2026-12-12, docs/DOWNLOADS.md §13.32) Three parts. (1) Android:
+     `pause` answers false for a task still in the holding queue, as on
+     desktop (`methodPause`): the app stops it itself at once, instead of
+     waiting 15 s for a `paused` that never came. (2) Android: a download in
+     ranges resumed while another runs keeps its ranges waiting too: Dart
+     asks `rangesWait` (`HoldingQueue.mustWait`) before the resume, and the
+     parent's run posts `resumeChunks` when it starts. Before, its ranges ran
+     at once, with no parent to hear them end: the download then stayed
+     "running" for good, and the queue behind it waited. (3) Both: a Pause
+     that finds every range complete leaves the run to its finish
+     (`everyRangeDone`, `pauseParallelDownloadTask`). JVM test `MustWaitTest`.
+  X. (2026-12-12, docs/DOWNLOADS.md §13.33) A Pause that comes before the run
+     knows its ranges (just after a start, before the server's answer, or
+     just after a resume) waits for them: they are saved and none starts.
+     Before, the empty list was saved as the resume data, and the download
+     could never continue. An empty list found on a resume starts from 0.
   Marked `Cinemakom`.

@@ -190,14 +190,20 @@
   - **Seen:** after `cmd jobscheduler timeout`, the row said "Stopped: no connection" while Wi-Fi was fine, and the app's continue 5 s later failed in the background (`Failed host lookup`: a background app without a job has no network), so the download waited ~80 s until the app was opened. Real stops are mostly the job's network constraint (then a network change continues it); a timeout or quota stop in the background would wait for the app.
   - **To do:** decide whether a system stop should re-enqueue through the engine (a new job has network) rather than the app's own fetch, and give it its own label ("Waiting", not "no connection").
 
-- [ ] **24. A Pause in a download's last instant leaves a whole file "Paused"** *(found 2026-12-12, Friends S01E11, 6 ranges; not about their number)*
+- [x] **24. A Pause in a download's last instant leaves a whole file "Paused"** *(found 2026-12-12, Friends S01E11, 6 ranges; not about their number. Fixed the same day, patch W, DOWNLOADS.md §13.32)*
   - **Seen:** a Pause tapped as the last range ended: `in place, renamed to … .mp4`, every part hashed, then the engine said paused. The row said "Paused · 660 of 670 MB" and the notification "Download paused · 100%" with the whole file on disk.
   - **Harmless but wrong:** when the app next came to the front it went `paused -> checking -> complete`, verified, nothing downloaded again.
-  - **To do:** in `ParallelDownloadTaskRunner`, a Pause that finds every chunk complete leaves the run to its finish (the pause loop and `stitchChunks` race for the same completer).
+  - **Cause:** in `ParallelDownloadTaskRunner` the pause loop and `stitchChunks` raced for the same completer. A Pause that finds every chunk complete now leaves the run to its finish.
 
-- [ ] **25. Pausing a waiting download takes 15 s to show** *(found 2026-12-12, Friends S01E09, waiting behind a film after the app was force-stopped and opened)*
+- [x] **25. Pausing a waiting download takes 15 s to show** *(found 2026-12-12, Friends S01E09, waiting behind a film after the app was force-stopped and opened. Fixed the same day, patch W, DOWNLOADS.md §13.32)*
   - **Seen:** `no paused from the engine after 15 s`, then `queued -> paused (user)`. `BackgroundFileDownloader.pause` waits (`_pauseWait`) for a `paused` event that didn't come for a task in the holding queue.
-  - **To do:** see whether it happens without the restart; say paused at once for a task that hasn't started.
+  - **Cause:** nothing to do with the restart: on Android the engine said yes to pausing a task that hadn't started, every time.
+
+- [x] **26. A download resumed behind another one got stuck** *(found 2026-12-12 while fixing 25, seen on the phone; fixed the same day, patch W, DOWNLOADS.md §13.32)*
+  - **Seen:** S01E08 paused, E09 and E10 started, E08 resumed: its ranges ran at once beside E09's (8 connections), and when its turn came it stayed "running" at 164 of 670 MB with every byte on disk, E10 waiting behind it, until the app was opened again.
+
+- [x] **27. A Pause just after a Resume or a start could break the download** *(found 2026-12-12 on the phone; fixed the same day, patch X, DOWNLOADS.md §13.33)*
+  - **Seen:** S01E11, Pause ~0.1 s after Resume: the saved list of ranges was empty, every later Resume failed ("List is empty"), and the row went back to "Paused" with no way on. On desktop the same Pause ended as a "damaged" file.
 
 ### Housekeeping
 

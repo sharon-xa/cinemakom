@@ -27,6 +27,14 @@ String rotationLabel(AppLocalizations l10n, ScreenRotation r) => switch (r) {
   ScreenRotation.auto => l10n.rotationAuto,
 };
 
+/// The row's value; the choices add the connections ([connectionsLabel]).
+String connectionsName(AppLocalizations l10n, DownloadConnections c) =>
+    switch (c) {
+      DownloadConnections.light => l10n.downloadSpeedLightName,
+      DownloadConnections.standard => l10n.downloadSpeedStandardName,
+      DownloadConnections.fast => l10n.downloadSpeedFastName,
+    };
+
 String connectionsLabel(AppLocalizations l10n, DownloadConnections c) =>
     switch (c) {
       DownloadConnections.light => l10n.downloadSpeedLight(c.count),

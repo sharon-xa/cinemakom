@@ -818,6 +818,12 @@
   "@settingsDownloadSpeed": {
     "description": "Settings row: how many connections a download uses"
   },
+  "downloadSpeedLightName": "Light",
+  "@downloadSpeedLightName": {"description": "The Download speed row's value, short: the choices say how many connections"},
+  "downloadSpeedStandardName": "Standard",
+  "@downloadSpeedStandardName": {"description": "The Download speed row's value, short"},
+  "downloadSpeedFastName": "Fast",
+  "@downloadSpeedFastName": {"description": "The Download speed row's value, short"},
   "downloadSpeedLight": "Light ({count} connections)",
   "@downloadSpeedLight": {"description": "Download speed choice, the fewest connections", "placeholders": {"count": {"type": "int"}}},
   "downloadSpeedStandard": "Standard ({count} connections)",

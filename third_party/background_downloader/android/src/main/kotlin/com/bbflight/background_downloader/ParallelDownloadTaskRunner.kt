@@ -71,6 +71,13 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
             } catch (_: Exception) {
                 emptySet()
             }
+            // Cinemakom (patch X, docs/DOWNLOADS.md §13.33): an empty list is
+            // nothing to continue from: start from 0. Before, such a run
+            // failed at once, every time ("List is empty")
+            if (chunkTaskIds.isEmpty()) {
+                Log.i(TAG, "Task ${task.taskId}: no ranges in its resume data, starting from 0")
+                chunksJsonString = ""
+            }
         }
         return chunksJsonString.isNotEmpty()
     }
@@ -117,8 +124,12 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
                             extractResponseHeaders(connection.headerFields)
                             responseStatusCode = connection.responseCode
                             extractContentType(connection.headerFields)
+                            // Cinemakom (patch X, §13.33): a Pause that came before
+                            // the server's answer: the ranges are saved, none starts
+                            var pausedFirst = false
                             val createdChunks = stateMutex.withLock {
                                 createChunks(task, connection.headerFields).also {
+                                    pausedFirst = BDPlugin.pausedTaskIds.remove(task.taskId)
                                     chunks = it
                                     chunkTaskIds = it.map { chunk -> chunk.task.taskId }.toSet()
                                 }
@@ -152,6 +163,11 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
                                 task,
                                 bdJson.encodeToString<List<Chunk>>(createdChunks)
                             )
+                            if (pausedFirst) {
+                                Log.i(TAG, "Task ${task.taskId}: paused before its ranges started")
+                                parallelTaskStatusUpdateCompleter.complete(TaskStatus.paused)
+                                return@launch
+                            }
                             for (chunk in createdChunks) {
                                 // Ask Dart side to enqueue the child task. Updates related to the child
                                 // will be sent to this (parent) task (the child's metaData is the parent taskId).
@@ -211,6 +227,28 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
                             }
                         }
                         canPauseFromNotification()
+                        // Cinemakom (patch W, §13.32): it waited for its turn, and
+                        // so did its ranges: they resume now
+                        if (BDPlugin.waitingRangesTaskIds.remove(task.taskId) && !everyRangeDone()) {
+                            if (BDPlugin.pausedTaskIds.remove(task.taskId)) {
+                                Log.i(TAG, "Task ${task.taskId}: paused before its ranges resumed")
+                                postOnBackgroundChannel("resumeData", task, chunksJsonString)
+                                parallelTaskStatusUpdateCompleter.complete(TaskStatus.paused)
+                                return@launch
+                            }
+                            postOnBackgroundChannel(
+                                "resumeChunks",
+                                task,
+                                chunksJsonString,
+                                onFail = {
+                                    Log.i(TAG, "Failed to resume the chunks of taskId ${task.taskId}")
+                                    taskException = TaskException(
+                                        ExceptionType.general,
+                                        description = "Failed to resume the chunks of taskId ${task.taskId}"
+                                    )
+                                    parallelTaskStatusUpdateCompleter.complete(TaskStatus.failed)
+                                })
+                        }
                         // Cinemakom (patch O, §13.24): every range done, the run
                         // stopped while finishing (the system stops it when the
                         // app leaves the screen): no chunk runs to say so, so it
@@ -237,17 +275,32 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
                             break
                         }
                         // 'pause' is signalled by adding the taskId to a static list
-                        if (BDPlugin.pausedTaskIds.remove(task.taskId)) {
-                            pauseAllChunkTasks()
-                            awaitChunksStopped()
-                            val chunksSnapshot = stateMutex.withLock { chunks.toList() }
-                            postOnBackgroundChannel(
-                                "resumeData",
-                                task,
-                                bdJson.encodeToString<List<Chunk>>(chunksSnapshot)
-                            )
-                            parallelTaskStatusUpdateCompleter.complete(TaskStatus.paused)
-                            break
+                        // Cinemakom (patch X, §13.33): once the ranges are known. A
+                        // Pause right after a Resume or a start found none and saved
+                        // the empty list: the download could never continue
+                        if (stateMutex.withLock { chunks.isNotEmpty() } &&
+                            BDPlugin.pausedTaskIds.remove(task.taskId)
+                        ) {
+                            if (!everyRangeDone()) {
+                                pauseAllChunkTasks()
+                                awaitChunksStopped()
+                            }
+                            // Cinemakom (patch W, docs/DOWNLOADS.md §13.32): the
+                            // last range ended before the pause reached it, so the
+                            // finish is running: it says how the download ended.
+                            // Before, "paused" could win with the file whole
+                            if (everyRangeDone()) {
+                                Log.i(TAG, "Task ${task.taskId}: every range done, finishing instead of pausing")
+                            } else {
+                                val chunksSnapshot = stateMutex.withLock { chunks.toList() }
+                                postOnBackgroundChannel(
+                                    "resumeData",
+                                    task,
+                                    bdJson.encodeToString<List<Chunk>>(chunksSnapshot)
+                                )
+                                parallelTaskStatusUpdateCompleter.complete(TaskStatus.paused)
+                                break
+                            }
                         }
                         delay(200)
                     }
@@ -484,6 +537,11 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
         )
     }
 
+    /** Cinemakom (patch W): whether there are ranges and all are complete */
+    private suspend fun everyRangeDone(): Boolean = stateMutex.withLock {
+        chunks.isNotEmpty() && chunks.all { it.status == TaskStatus.complete }
+    }
+
     /**
      * Pause the tasks associated with each chunk
      *
@@ -521,7 +579,16 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
     override suspend fun handlePause(): TaskStatus = withContext(NonCancellable) {
         BDPlugin.pausedTaskIds.remove(task.taskId)
         val chunksSnapshot = stateMutex.withLock { chunks.toList() }
-        if (chunksSnapshot.isEmpty()) return@withContext super.handlePause()
+        if (chunksSnapshot.isEmpty()) {
+            // Cinemakom (patch X, §13.33): no range ran: what the run was given
+            // goes back. A new download has nothing yet, so its Resume starts it
+            if (chunksJsonString.isNotEmpty()) {
+                postOnBackgroundChannel("resumeData", task, chunksJsonString)
+            }
+            Log.i(TAG, "Task ${task.taskId}: paused before its ranges were known")
+            taskException = null
+            return@withContext TaskStatus.paused
+        }
         pauseAllChunkTasks()
         awaitChunksStopped()
         postOnBackgroundChannel(

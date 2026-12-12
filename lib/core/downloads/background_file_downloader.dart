@@ -552,6 +552,12 @@ class BackgroundFileDownloader implements Downloader {
     final restored = await _restoreKept(taskId);
     final task = await _known(taskId);
     if (task == null || !restored) return false;
+    // An empty list of ranges, saved by a Pause that came too early
+    // (§13.33): nothing to continue from, so the caller starts over.
+    if ((await _storage.retrieveResumeData(taskId))?.data == '[]') {
+      logEvent('downloads', '$taskId: no ranges in its resume data');
+      return false;
+    }
     unawaited(_verdict(task, null));
     _configureNotice(task, notice);
     // Resume sends the task it's given, so the partial file continues from

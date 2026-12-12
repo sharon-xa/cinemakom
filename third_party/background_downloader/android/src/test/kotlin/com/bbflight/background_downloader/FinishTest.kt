@@ -204,6 +204,21 @@ class FinishTest {
 }
 
 /** Cinemakom (patch T, docs/DOWNLOADS.md §13.29): a UIDT job's re-runs */
+class MustWaitTest {
+    @Test
+    fun aResumedDownloadWaitsForOthersButNotForItsOwnSlot() {
+        // one download at a time, the app's limit
+        assertEquals(false, HoldingQueue.mustWait(0, 1, ownsSlot = false, othersWaiting = false))
+        assertEquals(true, HoldingQueue.mustWait(1, 1, ownsSlot = false, othersWaiting = false))
+        // paused a moment ago, its run still ending: the slot is its own
+        assertEquals(false, HoldingQueue.mustWait(1, 1, ownsSlot = true, othersWaiting = false))
+        // the one in line takes that slot first
+        assertEquals(true, HoldingQueue.mustWait(1, 1, ownsSlot = true, othersWaiting = true))
+        // two at a time (one connection)
+        assertEquals(false, HoldingQueue.mustWait(1, 2, ownsSlot = false, othersWaiting = false))
+    }
+}
+
 class UidtReRunTest {
     @Test
     fun `a first run, a new enqueue, and a job from before patch T all run`() {

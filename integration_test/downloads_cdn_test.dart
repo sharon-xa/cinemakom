@@ -14,6 +14,8 @@
 //  6. No node serves the file: "not available", in seconds.
 //  7. The front answers 503: a node serves it anyway.
 //  8. A connection goes silent: it fails after 60 s and continues.
+//  9. A Pause right after a start or a Resume, before the engine knows its
+//     ranges (§13.33): it still continues to the end.
 //
 // Start the tools, then the test, away from the real app's data
 // (flutter test -d linux uses the app's own folders):
@@ -55,6 +57,11 @@ const proxy = 'http://127.0.0.1:$proxyPort';
 /// The stand-in's files: a source per test, so no two share an engine task.
 const standInPrefix = 'standin-';
 
+/// The stand-in's link to [id]: test 9's files answer late, as on a weak
+/// connection, so a Pause can come before the answer.
+String standInUrl(String id) =>
+    '$standIn/v/$id.mp4?k=1${id.contains('early') ? '&answerAfter=300' : ''}';
+
 /// The live API for real titles; the stand-in's front for the others.
 class _Media extends MediaRepository {
   _Media(super.api);
@@ -62,7 +69,7 @@ class _Media extends MediaRepository {
   @override
   Future<List<VideoSource>> streams(String id, {bool fresh = false}) async =>
       id.startsWith(standInPrefix)
-      ? [VideoSource(url: '$standIn/v/$id.mp4?k=1', resolution: '240p')]
+      ? [VideoSource(url: standInUrl(id), resolution: '240p')]
       : super.streams(id, fresh: fresh);
 
   @override
@@ -428,5 +435,30 @@ void main() {
       },
       timeout: const Timeout(Duration(minutes: 4)),
     );
+
+    test('9. Pause right after a start and right after a Resume: it still '
+        'continues to the end', () async {
+      for (final ms in [0, 50, 150, 250, 350, 500]) {
+        final id = '${standInPrefix}early$ms';
+        final wait = Duration(milliseconds: ms);
+        await repo.download(
+          item(id, 'Standin early $ms'),
+          source: VideoSource(url: standInUrl(id), resolution: '240p'),
+        );
+        await Future<void>.delayed(wait);
+        await repo.pause(id);
+        expect((await store.get(id))!.status, DownloadStatus.paused);
+        await repo.resume(id);
+        await Future<void>.delayed(wait);
+        await repo.pause(id);
+        expect((await store.get(id))!.status, DownloadStatus.paused);
+        await repo.resume(id);
+        final (d, took) = await settled(id, limit: const Duration(minutes: 1));
+        expect(d.status, DownloadStatus.complete, reason: '$ms ms');
+        expect(await _md5(await fileOf(d)), meta['md5']);
+        debugPrint('[cdn] 9 paused after $ms ms: done in ${took.inSeconds} s');
+      }
+      expect(log(), isNot(contains('no paused from the engine')));
+    }, timeout: const Timeout(Duration(minutes: 6)));
   });
 }
