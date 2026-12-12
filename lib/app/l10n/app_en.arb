@@ -749,6 +749,10 @@
   "@downloadDelete": {
     "description": "Removes a finished download from the device"
   },
+  "downloadDeleteAllQuestion": "Delete every downloaded episode of this series?",
+  "@downloadDeleteAllQuestion": {
+    "description": "Asks before deleting every downloaded episode of a series; the series' name is the dialog's title"
+  },
   "downloadDeleteAll": "Delete all episodes",
   "@downloadDeleteAll": {
     "description": "Removes every downloaded episode of a series"
@@ -1216,10 +1220,10 @@
   "@tvAboutEach": {"description": "TV season download panel: the size of one episode", "placeholders": {"size": {"type": "String"}}},
   "tvGoToDownloads": "Go to Downloads",
   "@tvGoToDownloads": {"description": "TV download panel: opens the Downloads tab"},
-  "tvKeepDownloading": "Keep downloading",
-  "@tvKeepDownloading": {"description": "TV: the safe answer when asked to cancel a download"},
-  "tvKeepIt": "Keep it",
-  "@tvKeepIt": {"description": "TV: the safe answer when asked to delete a download"},
+  "keepDownloading": "Keep downloading",
+  "@keepDownloading": {"description": "The safe answer when asked to cancel a download"},
+  "keepIt": "Keep it",
+  "@keepIt": {"description": "The safe answer when asked to delete a download, or to start it over in another quality"},
   "tvDeleteQuestion": "Delete this download from the TV?",
   "@tvDeleteQuestion": {"description": "TV: asked before deleting a finished download"},
   "tvDownloadingPercent": "Downloading · {percent}%",

@@ -8,6 +8,7 @@ import '../../app/navigation.dart';
 import '../../app/theme/marquee_colors.dart';
 import '../../app/theme/marquee_text.dart';
 import '../../app/widgets/choice_picker.dart';
+import '../../app/widgets/confirm_dialog.dart';
 import '../../app/widgets/context_menu.dart';
 import '../../app/widgets/error_view.dart';
 import '../../app/widgets/media_text.dart';
@@ -274,13 +275,13 @@ Future<void> _runDownloadAction(
     case _Action.remove:
       await repo.delete(d.videoId);
     case _Action.delete:
-      final sure = await showChoicePicker<bool>(
+      final sure = await showConfirm(
         context,
         title: l10n.downloadDeleteConfirm,
-        selected: false,
-        choices: [Choice(true, l10n.downloadDelete)],
+        action: l10n.downloadDelete,
+        keep: l10n.keepIt,
       );
-      if (sure == true) await repo.delete(d.videoId);
+      if (sure) await repo.delete(d.videoId);
   }
 }
 
@@ -363,15 +364,13 @@ Future<bool> _confirmSwitch(
   VideoSource fallback,
 ) async {
   final l10n = AppLocalizations.of(context);
-  final sure = await showChoicePicker<bool>(
+  final sure = await showConfirm(
     context,
     title: l10n.downloadQualityGoneTitle(previousQuality),
-    selected: false,
-    choices: [
-      Choice(true, l10n.downloadSwitchQuality(qualityChipLabel(fallback))),
-    ],
+    action: l10n.downloadSwitchQuality(qualityChipLabel(fallback)),
+    keep: l10n.keepIt,
   );
-  if (sure != true || !context.mounted) return false;
+  if (!sure || !context.mounted) return false;
   final bytes = await ref.read(downloadsRepositoryProvider).sizeOf(fallback);
   if (!context.mounted) return false;
   return _fits(context, ref, d, bytes: bytes);
@@ -664,13 +663,13 @@ Future<void> confirmCancel(
   Download d,
 ) async {
   final l10n = AppLocalizations.of(context);
-  final sure = await showChoicePicker<bool>(
+  final sure = await showConfirm(
     context,
     title: l10n.downloadCancelTitle,
-    selected: false,
-    choices: [Choice(true, l10n.downloadCancel)],
+    action: l10n.downloadCancel,
+    keep: l10n.keepDownloading,
   );
-  if (sure != true) return;
+  if (!sure) return;
   await ref.read(downloadsRepositoryProvider).cancel(d.videoId);
 }
 
@@ -683,13 +682,14 @@ Future<bool> confirmDeleteTitle(
   String title,
 ) async {
   final l10n = AppLocalizations.of(context);
-  final sure = await showChoicePicker<bool>(
+  final sure = await showConfirm(
     context,
     title: title,
-    selected: false,
-    choices: [Choice(true, l10n.downloadDeleteAll)],
+    message: l10n.downloadDeleteAllQuestion,
+    action: l10n.downloadDeleteAll,
+    keep: l10n.keepIt,
   );
-  if (sure != true) return false;
+  if (!sure) return false;
   await ref.read(downloadsRepositoryProvider).deleteTitle(titleId);
   return true;
 }

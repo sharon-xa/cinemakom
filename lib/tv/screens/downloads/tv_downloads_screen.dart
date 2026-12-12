@@ -279,7 +279,7 @@ class _ActiveRow extends ConsumerWidget {
               context,
               l10n.downloadCancel,
               l10n.downloadCancelTitle,
-              l10n.tvKeepDownloading,
+              l10n.keepDownloading,
             )) {
               await repo.cancel(d.videoId);
             }
@@ -359,7 +359,7 @@ class _TitleRow extends ConsumerWidget {
               context,
               series ? l10n.downloadDeleteAll : l10n.downloadDelete,
               series ? title : l10n.tvDeleteQuestion,
-              l10n.tvKeepIt,
+              l10n.keepIt,
             )) {
               await (series
                   ? repo.deleteTitle(first.titleId)
@@ -485,7 +485,7 @@ class TvSavedSeriesScreen extends ConsumerWidget {
                               context,
                               l10n.downloadDelete,
                               l10n.tvDeleteQuestion,
-                              l10n.tvKeepIt,
+                              l10n.keepIt,
                             )) {
                               await repo.delete(d.videoId);
                             }
@@ -514,7 +514,7 @@ class TvSavedSeriesScreen extends ConsumerWidget {
                               context,
                               l10n.downloadDeleteAll,
                               title,
-                              l10n.tvKeepIt,
+                              l10n.keepIt,
                             ) &&
                             context.mounted) {
                           await repo.deleteTitle(titleId);

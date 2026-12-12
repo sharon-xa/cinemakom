@@ -298,8 +298,11 @@ ThemeData buildMarqueeTheme({
         borderRadius: BorderRadius.vertical(top: MarqueeRadius.panel),
       ),
     ),
-    dialogTheme: const DialogThemeData(
+    dialogTheme: DialogThemeData(
       backgroundColor: MarqueeColors.booth,
+      // Material's default is the section header's style, whose tracking a
+      // title would inherit.
+      titleTextStyle: text.title,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: panelShape,

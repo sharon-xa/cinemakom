@@ -321,7 +321,7 @@ Future<void> tvDownloadMenu(
         context,
         l10n.downloadCancel,
         l10n.downloadCancelTitle,
-        l10n.tvKeepDownloading,
+        l10n.keepDownloading,
       )) {
         await repo.cancel(d.videoId);
       }
@@ -332,7 +332,7 @@ Future<void> tvDownloadMenu(
         context,
         l10n.downloadDelete,
         l10n.tvDeleteQuestion,
-        l10n.tvKeepIt,
+        l10n.keepIt,
       )) {
         await repo.delete(d.videoId);
       }
@@ -421,7 +421,7 @@ Future<bool> _tvConfirmSwitch(
     context,
     l10n.downloadSwitchQuality(qualityChipLabel(fallback)),
     l10n.downloadQualityGoneTitle(previousQuality),
-    l10n.tvKeepIt,
+    l10n.keepIt,
   );
   if (!sure || !context.mounted) return false;
   final bytes = await ref.read(downloadsRepositoryProvider).sizeOf(fallback);

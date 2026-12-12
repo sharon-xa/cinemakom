@@ -6,6 +6,7 @@ import '../../../app/shell/app_shell.dart';
 import '../../../app/theme/marquee_colors.dart';
 import '../../../app/theme/marquee_text.dart';
 import '../../../app/theme/marquee_theme.dart';
+import '../../../app/widgets/menu_title.dart';
 import '../../../app/widgets/pressable.dart';
 import '../../../core/platform/platform_info.dart';
 import '../../../core/storage/preferences.dart';
@@ -191,18 +192,7 @@ class PlayerMenu extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            MarqueeSpace.xl,
-            0,
-            MarqueeSpace.xl,
-            MarqueeSpace.s,
-          ),
-          child: Semantics(
-            header: true,
-            child: Text(title, style: MarqueeText.of(context).title),
-          ),
-        ),
+        MenuTitle(title, gutter: MarqueeSpace.xl),
         ...children,
       ],
     ),

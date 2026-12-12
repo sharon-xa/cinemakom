@@ -694,6 +694,13 @@ void main() {
     downloader.send(beastProgress);
     await tester.tap(_tab('Downloads'));
     await _shot(tester, '70-phone-downloads', wait: 4000);
+    // A menu, then a question: the title never looks like a row.
+    await tester.longPress(find.text('Friends'));
+    await _shot(tester, '75-phone-downloads-menu', wait: 800);
+    await tester.tap(find.text('Delete all episodes'));
+    await _shot(tester, '76-phone-downloads-confirm', wait: 800);
+    await tester.tap(find.text('Keep it'));
+    await _wait(tester, 500);
     await tester.tap(find.text('Friends'));
     await _shot(tester, '71-phone-downloads-series', wait: 3000);
     await _push(tester, '/downloads/title/4328');
@@ -717,6 +724,8 @@ void main() {
     downloader.send(beastProgress);
     await tester.tap(_tab('التنزيلات'));
     await _shot(tester, '74-phone-downloads-ar', wait: 4000);
+    await tester.tap(find.byTooltip('إلغاء التنزيل').first);
+    await _shot(tester, '77-phone-downloads-confirm-ar', wait: 800);
   });
 
   testWidgets('desktop: browsing with live data', (tester) async {

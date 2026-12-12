@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../shell/app_shell.dart';
 import '../theme/marquee_colors.dart';
 import '../theme/marquee_text.dart';
+import 'menu_title.dart';
 import 'pressable.dart';
 
 /// One option in [showChoicePicker].
@@ -17,7 +18,8 @@ class Choice<T> {
 }
 
 /// Lets the user pick one of [choices]. A bottom sheet on narrow windows, a
-/// dialog on wide ones (DESIGN.md §8). Returns null when dismissed.
+/// dialog on wide ones (DESIGN.md §8). Returns null when dismissed. To ask
+/// "are you sure?", use `showConfirm`.
 Future<T?> showChoicePicker<T>(
   BuildContext context, {
   required String title,
@@ -68,25 +70,13 @@ class _ChoiceList<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = MarqueeText.of(context);
     return SingleChildScrollView(
       padding: const EdgeInsetsDirectional.only(bottom: MarqueeSpace.l),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              MarqueeSpace.xxl,
-              0,
-              MarqueeSpace.xxl,
-              MarqueeSpace.s,
-            ),
-            child: Semantics(
-              header: true,
-              child: Text(title, style: text.title),
-            ),
-          ),
+          MenuTitle(title, gutter: MarqueeSpace.xxl),
           for (final c in choices)
             _ChoiceRow(choice: c, selected: c.value == selected),
         ],
