@@ -40,7 +40,7 @@ void main() {
     await pumpApp(tester);
     await tester.tap(findTab('Settings'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Activity log'));
+    await tester.scrollUntilVisible(find.text('Activity log'), 200);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Activity log'));
     await tester.pumpAndSettle();

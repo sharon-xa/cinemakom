@@ -169,6 +169,25 @@ void main() {
       expect(store.values[PreferenceKeys.subtitleSize], 'large');
     });
 
+    // docs/DOWNLOADS.md §13.31.
+    testWidgets('the download speed: Standard until another is picked', (
+      tester,
+    ) async {
+      final store = MemoryPreferenceStore({PreferenceKeys.language: 'en'});
+      await pumpApp(tester, store: store);
+      await openSettings(tester);
+      await tester.scrollUntilVisible(find.text('Download speed'), 200);
+      expect(find.text('Standard (4 connections)'), findsOneWidget);
+
+      await tester.tap(find.text('Download speed'));
+      await tester.pumpAndSettle();
+      expect(find.text('Light (2 connections)'), findsOneWidget);
+      await tester.tap(find.text('Fast (6 connections)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fast (6 connections)'), findsOneWidget);
+      expect(store.values[PreferenceKeys.downloadConnections], 'fast');
+    });
+
     testWidgets('screen rotation follows the device until locked to portrait', (
       tester,
     ) async {

@@ -27,6 +27,13 @@ String rotationLabel(AppLocalizations l10n, ScreenRotation r) => switch (r) {
   ScreenRotation.auto => l10n.rotationAuto,
 };
 
+String connectionsLabel(AppLocalizations l10n, DownloadConnections c) =>
+    switch (c) {
+      DownloadConnections.light => l10n.downloadSpeedLight(c.count),
+      DownloadConnections.standard => l10n.downloadSpeedStandard(c.count),
+      DownloadConnections.fast => l10n.downloadSpeedFast(c.count),
+    };
+
 String galleryLabel(AppLocalizations l10n, DownloadsInGallery g) => switch (g) {
   DownloadsInGallery.show => l10n.galleryShowDownloads,
   DownloadsInGallery.hide => l10n.galleryHideDownloads,

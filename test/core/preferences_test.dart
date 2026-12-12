@@ -1,3 +1,4 @@
+import 'package:cinemakom/core/downloads/downloader.dart';
 import 'package:cinemakom/core/storage/preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,14 @@ void main() {
       expect(settings.screenRotation, ScreenRotation.auto);
       // Downloads show in the gallery until the user hides them.
       expect(settings.downloadsInGallery, DownloadsInGallery.show);
+      expect(settings.downloadConnections, DownloadConnections.standard);
+    });
+
+    test('every download speed stays in ranges, at most 6; 4 by default', () {
+      expect(DownloadConnections.standard.count, 4);
+      for (final c in DownloadConnections.values) {
+        expect(c.count, inInclusiveRange(2, DownloadJob.maxRanges));
+      }
     });
 
     test('reads stored values', () {
@@ -26,9 +35,11 @@ void main() {
           PreferenceKeys.subtitleSize: 'large',
           PreferenceKeys.screenRotation: 'portrait',
           PreferenceKeys.downloadsInGallery: 'hide',
+          PreferenceKeys.downloadConnections: 'fast',
         }),
       );
       expect(settings.downloadsInGallery, DownloadsInGallery.hide);
+      expect(settings.downloadConnections, DownloadConnections.fast);
       expect(settings.language, AppLanguage.arabic);
       expect(settings.defaultQuality, PreferredQuality.p1080);
       expect(settings.defaultSubtitle, SubtitlePreference.off);
@@ -45,6 +56,7 @@ void main() {
           PreferenceKeys.subtitleSize: 'huge',
           PreferenceKeys.screenRotation: 'sideways',
           PreferenceKeys.downloadsInGallery: true,
+          PreferenceKeys.downloadConnections: 8,
         }),
       );
       expect(settings, const AppSettings());
@@ -73,6 +85,7 @@ void main() {
       await notifier.setSubtitleSize(SubtitleSize.small);
       await notifier.setScreenRotation(ScreenRotation.portrait);
       await notifier.setDownloadsInGallery(DownloadsInGallery.hide);
+      await notifier.setDownloadConnections(DownloadConnections.light);
 
       expect(
         container.read(settingsProvider),
@@ -83,6 +96,7 @@ void main() {
           subtitleSize: SubtitleSize.small,
           screenRotation: ScreenRotation.portrait,
           downloadsInGallery: DownloadsInGallery.hide,
+          downloadConnections: DownloadConnections.light,
         ),
       );
       expect(store.values, {
@@ -92,6 +106,7 @@ void main() {
         PreferenceKeys.subtitleSize: 'small',
         PreferenceKeys.screenRotation: 'portrait',
         PreferenceKeys.downloadsInGallery: 'hide',
+        PreferenceKeys.downloadConnections: 'light',
       });
       // A restart reads back the same settings.
       expect(readSettings(store), container.read(settingsProvider));

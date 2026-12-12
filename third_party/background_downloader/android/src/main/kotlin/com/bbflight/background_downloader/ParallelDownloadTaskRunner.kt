@@ -959,9 +959,6 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
                     throw IllegalStateException("Server does not accept ranges - cannot chunk download")
                 }
             }
-            val actualChunks = min(requestedChunks.toLong(), contentLength).toInt()
-            val baseSize = contentLength / actualChunks
-            val remainder = contentLength % actualChunks
             // Cinemakom (patch P, §13.25): with a multipart ETag, ranges start
             // on its parts' boundaries, so each range holds whole parts and
             // hashes them as it writes them (with fewer parts than ranges,
@@ -971,6 +968,9 @@ class ParallelDownloadTaskRunner(context: TaskJobContext) : TaskRunner(context) 
                 ?.value?.firstOrNull()
             val partSize = InPlaceTarget.partSizeOf(eTag, contentLength)
             val partCount = if (partSize > 0) (contentLength + partSize - 1) / partSize else 0
+            val actualChunks = InPlaceTarget.rangesFor(requestedChunks, contentLength, partCount)
+            val baseSize = contentLength / actualChunks
+            val remainder = contentLength % actualChunks
             val aligned = partSize > 0 && partCount >= actualChunks
             var offset = 0L
             // Cinemakom (§13.10 patch 3): beside the destination, hidden.

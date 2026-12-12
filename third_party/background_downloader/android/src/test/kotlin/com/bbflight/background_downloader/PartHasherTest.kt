@@ -155,4 +155,21 @@ class PartHasherTest {
         assertEquals(0L, InPlaceTarget.partSizeOf("W/\"$md5-28\"", 29_901_349_360))
         assertEquals(0L, InPlaceTarget.partSizeOf(null, 10))
     }
+
+    @Test
+    fun moreRangesThanPartsFallBackToOneEach() {
+        val gib = 1L shl 30
+        // 4 ranges, the default: as asked, whatever the parts
+        for (parts in 0L..28L) assertEquals(4, InPlaceTarget.rangesFor(4, 5 * gib, parts))
+        assertEquals(2, InPlaceTarget.rangesFor(2, 5 * gib, 5))
+        // 6 ranges: a range a part between 4 and 6 parts, so each is hashed
+        assertEquals(6, InPlaceTarget.rangesFor(6, 15 * gib, 15))
+        assertEquals(6, InPlaceTarget.rangesFor(6, 6 * gib, 6))
+        assertEquals(5, InPlaceTarget.rangesFor(6, 5 * gib, 5))
+        assertEquals(4, InPlaceTarget.rangesFor(6, 4 * gib, 4))
+        // fewer parts than 4 ranges: not aligned at 4 either
+        assertEquals(6, InPlaceTarget.rangesFor(6, 3 * gib, 3))
+        assertEquals(6, InPlaceTarget.rangesFor(6, gib, 0))
+        assertEquals(3, InPlaceTarget.rangesFor(6, 3, 0))
+    }
 }

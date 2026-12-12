@@ -296,4 +296,9 @@ after its check (H). Everything else is upstream's:
      in `NotificationReceiver`, handled in `native_downloader.dart` by
      `FileDownloader().resume`), which resumes its ranges; the native side
      has neither their list nor their resume.
+  V. (Android, 2026-12-12, docs/DOWNLOADS.md §13.31) More than 4 ranges are
+     never more than a multipart file's parts, down to 4
+     (`InPlaceTarget.rangesFor`, used by `createChunks`), so each range
+     still holds whole parts and hashes them (patch P). JVM test in
+     `PartHasherTest`.
   Marked `Cinemakom`.

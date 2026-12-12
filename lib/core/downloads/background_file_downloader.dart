@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show PluginUtilities;
 
 import 'package:background_downloader/background_downloader.dart';
@@ -347,11 +348,14 @@ class BackgroundFileDownloader implements Downloader {
     }
   }
 
+  @visibleForTesting
+  DownloadTask taskFor(DownloadJob job) => _task(job);
+
   DownloadTask _task(DownloadJob job) => chunks > 1
       ? ParallelDownloadTask(
           taskId: job.taskId,
           url: job.url,
-          chunks: chunks,
+          chunks: job.ranges ?? chunks,
           headers: job.headers,
           baseDirectory: _base(job.spot.baseDirectory),
           directory: job.spot.directory,
@@ -690,8 +694,11 @@ class BackgroundFileDownloader implements Downloader {
     return files;
   }
 
+  /// The most a download can have, not the number new ones get: one started
+  /// with more ranges may still be waiting (§13.31).
   @override
-  int get tempFilesPerDownload => _chunks;
+  int get tempFilesPerDownload =>
+      _chunks > 1 ? math.max(_chunks, DownloadJob.maxRanges) : 1;
 
   /// The engine's merged part MD5s of [taskId] (patch P): `md5/<task>.parts`
   /// in the partial folder.

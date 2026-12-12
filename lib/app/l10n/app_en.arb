@@ -798,6 +798,20 @@
   "@settingsDownloadFolderNote": {
     "description": "Under the download folder row"
   },
+  "settingsDownloadSpeed": "Download speed",
+  "@settingsDownloadSpeed": {
+    "description": "Settings row: how many connections a download uses"
+  },
+  "downloadSpeedLight": "Light ({count} connections)",
+  "@downloadSpeedLight": {"description": "Download speed choice, the fewest connections", "placeholders": {"count": {"type": "int"}}},
+  "downloadSpeedStandard": "Standard ({count} connections)",
+  "@downloadSpeedStandard": {"description": "Download speed choice, the default", "placeholders": {"count": {"type": "int"}}},
+  "downloadSpeedFast": "Fast ({count} connections)",
+  "@downloadSpeedFast": {"description": "Download speed choice, the most connections", "placeholders": {"count": {"type": "int"}}},
+  "settingsDownloadSpeedNote": "More connections are faster on fast internet, but leave less for everyone else using it. Applies to new downloads.",
+  "@settingsDownloadSpeedNote": {
+    "description": "Under the Download speed row"
+  },
   "settingsDownloadsInGallery": "Gallery and video apps",
   "@settingsDownloadsInGallery": {
     "description": "Settings row (Android phones and tablets): whether downloaded videos show in the gallery, video apps and file pickers"

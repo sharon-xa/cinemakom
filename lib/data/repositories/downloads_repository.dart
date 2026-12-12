@@ -118,6 +118,7 @@ class DownloadsRepository {
     this.styledSubtitles = true,
     this._hideFromGallery = false,
     this._noMedia = const NoMediaFolder(),
+    this._ranges,
     DateTime Function()? clock,
     Duration Function()? elapsed,
     this.progressSaveInterval = const Duration(seconds: 2),
@@ -158,6 +159,10 @@ class DownloadsRepository {
   /// tablets (docs/DOWNLOADS.md §5.6a).
   bool _hideFromGallery;
   final NoMediaFolder _noMedia;
+
+  /// Settings → Downloads → Download speed: the ranges of a download that
+  /// starts now ([DownloadJob.ranges]); null leaves it to the engine.
+  final int? Function()? _ranges;
 
   /// One `.nomedia` change at a time, in the order they were asked for.
   Future<GalleryChange> _galleryChain = Future.value(GalleryChange.done);
@@ -1455,6 +1460,7 @@ class DownloadsRepository {
       displayName: name,
       quality: d.quality,
       notice: _taskNotice(d, name),
+      ranges: _ranges?.call(),
     );
   }
 
@@ -2831,13 +2837,16 @@ final noMediaFolderProvider = Provider<NoMediaFolder>(
 
 /// Ranges per download (docs/DOWNLOADS.md §13.10, §13.12): 4 on every
 /// platform, one download at a time (the owner, 2026-12-09, §2 decision
-/// 16). `--dart-define=CINEMAKOM_DOWNLOAD_RANGES=N` sets it (1: one
-/// connection, two downloads at a time).
-final int downloadRanges = switch (const int.fromEnvironment(
+/// 16), unless the user picked another number (§13.31, decision 19).
+/// `--dart-define=CINEMAKOM_DOWNLOAD_RANGES=N` sets it for a test, over the
+/// setting (1: one connection, two downloads at a time).
+final int downloadRanges = _testRanges ?? DownloadConnections.standard.count;
+
+final int? _testRanges = switch (const int.fromEnvironment(
   'CINEMAKOM_DOWNLOAD_RANGES',
 )) {
   > 0 && final n => n,
-  _ => 4,
+  _ => null,
 };
 
 final downloaderProvider = Provider<Downloader>(
@@ -2866,6 +2875,9 @@ final downloadsRepositoryProvider = Provider<DownloadsRepository>((ref) {
         ref.read(settingsProvider).downloadsInGallery ==
         DownloadsInGallery.hide,
     noMedia: ref.watch(noMediaFolderProvider),
+    // Read for each download as it starts.
+    ranges: () =>
+        _testRanges ?? ref.read(settingsProvider).downloadConnections.count,
     fileCheck: ref.watch(fileCheckProvider),
   );
   ref.onDispose(repo.dispose);

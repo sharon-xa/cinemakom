@@ -73,6 +73,7 @@ class Env {
     Duration? quietLimit,
     List<Duration>? slowRetryDelays,
     bool hideFromGallery = false,
+    int? Function()? ranges,
   }) : dir = Directory.systemTemp.createTempSync('dl-test') {
     api = fixtureApi([
       ...routes,
@@ -103,6 +104,7 @@ class Env {
       systemStopRetryDelay: systemStopRetryDelay,
       hideFromGallery: hideFromGallery,
       noMedia: noMedia,
+      ranges: ranges,
       fileCheck: checks.start,
     );
   }
@@ -247,6 +249,38 @@ void main() {
     // Asking again does nothing.
     await env.repo.download(movie, source: await env.source('720p'));
     expect(env.downloader.enqueued, hasLength(1));
+  });
+
+  // docs/DOWNLOADS.md §13.31.
+  test('the download speed is read as each download starts, and one already '
+      'there keeps its ranges', () async {
+    var speed = 6;
+    final e = Env(ranges: () => speed);
+    addTearDown(() {
+      e.repo.dispose();
+      e.connectivity.close();
+      e.dir.deleteSync(recursive: true);
+    });
+    await e.start();
+    await e.repo.download(movie, source: await e.source('720p'), bytes: 1000);
+    e.downloader.send(DownloaderStatus(movie.id, DownloaderState.running));
+    await e.settle();
+
+    // Changed while it runs, then paused and resumed: the same task goes on.
+    speed = 2;
+    await e.repo.pause(movie.id);
+    e.downloader.send(DownloaderStatus(movie.id, DownloaderState.paused));
+    await e.settle();
+    await e.repo.resume(movie.id);
+    expect(e.downloader.resumed, hasLength(1));
+    expect(e.downloader.enqueued.single.ranges, 6);
+
+    await e.repo.download(
+      series,
+      episode: ep('e1', 2, 5),
+      source: const VideoSource(url: 'https://x', resolution: '1080p'),
+    );
+    expect(e.downloader.enqueued.map((j) => j.ranges), [6, 2]);
   });
 
   test('an episode is named by season and episode', () async {

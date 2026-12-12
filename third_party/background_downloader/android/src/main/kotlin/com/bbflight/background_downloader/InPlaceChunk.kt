@@ -95,6 +95,18 @@ internal class InPlaceTarget(
         }
 
         /**
+         * Patch V (docs/DOWNLOADS.md §13.31): how many ranges a file of
+         * [size] bytes in [partCount] parts (0: not multipart) gets when
+         * [requested] are asked for. Over 4, never more than its parts, down
+         * to 4: with fewer parts than ranges they'd all lie across the
+         * ranges' boundaries, and none would be hashed while downloading
+         */
+        fun rangesFor(requested: Int, size: Long, partCount: Long): Int {
+            val ranges = if (requested > 4 && partCount in 4 until requested) partCount else requested.toLong()
+            return min(ranges, size).toInt()
+        }
+
+        /**
          * The folders a range's marker can be in: the configured temp folder,
          * else the engine's own choices (see `DownloadTaskRunner.process`)
          */

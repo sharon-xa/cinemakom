@@ -35,6 +35,7 @@ The goal: **a download the user starts always finishes**, whether the app is ope
 | 16 | **One download at a time, in 4 ranges, on every platform** *(2026-12-09, the owner)*: Linux, Windows, Android phones and the TV. `--dart-define=CINEMAKOM_DOWNLOAD_RANGES=1` brings one connection back (two downloads at a time) for a test. | The owner wants it fast everywhere. Linux has passed every download test in ranges (§13.12); on Android and Windows the range code hasn't run yet, so the §13.8 checks (items 8–13) now check the default, and a failure there is a bug to fix, not a reason to go back to 1. |
 | 17 | **"Downloaded" is said only for a verified file** *(2026-12-09)*: on Android the engine's own "complete" notification is held back, and the app posts "Downloaded" or "Damaged" after the check. | The engine said "Downloaded" before the check, and kept saying it when the file then failed (§13.8 item 7). |
 | 18 | **A damaged row's button shows a download arrow** *(2026-12-09)*, not Retry's ↻ (phone and desktop; the TV shows the words). | Download again fetches the file from 0, which isn't a retry. |
+| 19 | **The user can pick the download speed** *(2026-12-12, the owner)*: Settings → Downloads → Download speed: Light (2 connections), Standard (4, the default), Fast (6), on phones, tablets and desktop. It raises decision 9's limit to 6 for who picks Fast; one download at a time stays. | Internet plans differ a lot. See §13.31 for why never 1 and never over 6. |
 
 ## 3. What is wrong today (root causes)
 
@@ -445,7 +446,7 @@ If D0–D3 show a bug inside the library itself (not in our setup), report it up
 
 These add to §4.
 
-11. **At most 4 connections at once, for one download at a time** (decision 9). The rest wait in the queue.
+11. **At most 4 connections at once (6 if the user picks Fast, decision 19), for one download at a time** (decision 9). The rest wait in the queue.
 12. **A file is finished only when it's verified**: its size equals the server's, and the checksum that applies to it matches (API.md §3, *The ETag is a checksum*):
     - no `-N` in the ETag: the file's MD5 is the ETag;
     - `x-amz-meta-md5chksum` sent: the file's MD5 is that header (base64);
@@ -947,3 +948,23 @@ Found by the test plan's P-11. The running download's notification had only **Ca
 **Patch U.** The parent says it can resume once its ranges are made (the probe's 206) and on a resume, so its notification gets Pause. A notification's Resume of a `ParallelDownloadTask` is posted to the Dart side (`resumeFromNotification`), which resumes it as the app's own resume does; with no Flutter side to post to (the process started for the tap alone) it's logged, and the app's Resume does it.
 
 **On the phone:** Friends S01E05 1080p in the background: Pause on the notification → "Download paused · 51%" and the row Paused 8 s later (`running -> paused (outside the app, engine paused)`, rule 4); Resume on it → `paused -> queued -> running` from the same bytes, every range `Resuming`, verified, and "Downloaded · 675 MB" replaced "Download paused".
+
+### 13.31 The download speed setting (patch V) *(2026-12-12, the owner)*
+
+The CDN gives a connection about 4 MB/s (API.md §3), so the number of ranges sets the speed on a fast line. The owner asked for the user to choose, without regressions (decision 19).
+
+| Choice | Ranges | MB/s on the PC (API.md §3) |
+|---|---|---|
+| Light | 2 | 8–10 |
+| Standard (default) | 4 | 19–21 |
+| Fast | 6 | not measured (8 gave 26–28) |
+
+- **Not 1:** one connection is another path in the engine: two downloads at a time, not written in place, nothing hashed while downloading.
+- **Not over 6:** each range is an Android job, and the download itself can be one more. Android runs 8 regular jobs an app (`dumpsys jobscheduler` on the OnePlus: `pkg_concurrency_limit_regular=8`), so 8 ranges could wait for each other.
+- **Not on the TV:** it tops out at 11–12 MB/s with 4 (T-5).
+
+**How it stays safe.** The number belongs to the download (`DownloadJob.ranges`), read from the setting as the download starts (`DownloadsRepository._ranges`); the engine's own state never changes. A download already there (running, paused, queued, killed) goes on from the range list it was made with; only one that starts over from 0 gets the new number. `--dart-define=CINEMAKOM_DOWNLOAD_RANGES` wins over the setting. The cleanup of partial files allows for 6 a download (`tempFilesPerDownload`), not for the current choice: one started at 6 may be waiting while the setting says 2.
+
+**Patch V.** Ranges hash while downloading only when the file has at least as many parts as ranges (§13.25). With 6, a file of 4 or 5 parts (4–5 GiB in 1 GiB parts) would have lost that, so over 4 ranges a file never gets more ranges than its parts, down to 4 (`InPlaceTarget.rangesFor`). 2 and 4 ranges split as before.
+
+**Proven so far:** tests: the setting's default, saving and bad values; a download started at 6 keeps its ranges through a change to 2, a pause and a resume, and the next one gets 2; the engine's task gets the job's ranges and stays on one connection when the engine does; the cleanup's number; the Settings row; `PartHasherTest` for patch V. **Waiting for the phone:** test plan P-27.

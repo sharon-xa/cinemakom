@@ -375,6 +375,38 @@ void main() {
     });
   });
 
+  // docs/DOWNLOADS.md §13.31.
+  group('the download speed setting', () {
+    DownloadJob job(int? ranges) => DownloadJob(
+      taskId: 't',
+      url: 'https://x/f.mp4',
+      headers: const {},
+      spot: const FileSpot('root', 'videos', 'f.mp4'),
+      displayName: 'f',
+      ranges: ranges,
+    );
+
+    test('a download gets its own ranges, else the engine\'s number', () {
+      final engine = BackgroundFileDownloader(chunks: 4);
+      int ranges(int? n) =>
+          (engine.taskFor(job(n)) as ParallelDownloadTask).chunks;
+      expect([ranges(2), ranges(6), ranges(null)], [2, 6, 4]);
+      // The engine's own number, and its queue, didn't change.
+      expect(engine.chunks, 4);
+    });
+
+    test('an engine on one connection stays on one', () {
+      final engine = BackgroundFileDownloader();
+      expect(engine.taskFor(job(6)), isNot(isA<ParallelDownloadTask>()));
+      expect(engine.tempFilesPerDownload, 1);
+    });
+
+    test('the cleanup allows for the most ranges a download can have: one '
+        'started at 6 may wait while the setting says 2', () {
+      expect(BackgroundFileDownloader(chunks: 4).tempFilesPerDownload, 6);
+    });
+  });
+
   // docs/DOWNLOADS.md §13.10 patches 3 and 4, on a real chunk task.
   group('ranges (chunk tasks)', () {
     final parent = ParallelDownloadTask(

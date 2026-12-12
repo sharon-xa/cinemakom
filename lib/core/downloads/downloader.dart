@@ -44,6 +44,9 @@ class DownloadTaskNotice {
 
 /// A file to fetch in the background.
 class DownloadJob {
+  /// The most [ranges] a download may have (docs/DOWNLOADS.md §13.31).
+  static const maxRanges = 6;
+
   const DownloadJob({
     required this.taskId,
     required this.url,
@@ -52,6 +55,7 @@ class DownloadJob {
     required this.displayName,
     this.quality,
     this.notice,
+    this.ranges,
   });
 
   /// The movie's or episode's ID.
@@ -69,6 +73,10 @@ class DownloadJob {
 
   /// Per-task notification configuration (Android, §5.9).
   final DownloadTaskNotice? notice;
+
+  /// The ranges this download is split into, kept for its whole life; null
+  /// is the engine's own number. An engine on one connection ignores it.
+  final int? ranges;
 }
 
 enum DownloaderState {
@@ -283,8 +291,8 @@ abstract interface class Downloader {
   /// forgotten.
   Future<Map<String, List<String>>> protectedTempFiles(Set<String> taskIds);
 
-  /// How many partial files one unfinished download may own: 1, or its
-  /// ranges (docs/DOWNLOADS.md §13.12).
+  /// How many partial files one unfinished download may own: 1, or the most
+  /// ranges it can have (docs/DOWNLOADS.md §13.12, §13.31).
   int get tempFilesPerDownload;
 
   /// The absolute path of [spot].

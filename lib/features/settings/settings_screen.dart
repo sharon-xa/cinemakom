@@ -87,6 +87,27 @@ class SettingsScreen extends ConsumerWidget {
       for (final g in DownloadsInGallery.values)
         Choice(g, galleryLabel(l10n, g)),
     ];
+    // Phones, tablets and desktop (docs/DOWNLOADS.md §13.31).
+    final speedRow = SettingsRow(
+      label: l10n.settingsDownloadSpeed,
+      value: connectionsLabel(l10n, settings.downloadConnections),
+      onTap: () => pick(
+        l10n.settingsDownloadSpeed,
+        [
+          for (final c in DownloadConnections.values)
+            Choice(c, connectionsLabel(l10n, c)),
+        ],
+        settings.downloadConnections,
+        notifier.setDownloadConnections,
+      ),
+    );
+    final speedNote = Padding(
+      padding: const EdgeInsetsDirectional.only(
+        top: MarqueeSpace.s,
+        start: MarqueeSpace.xs,
+      ),
+      child: Text(l10n.settingsDownloadSpeedNote, style: text.caption),
+    );
     final sizes = [
       for (final s in SubtitleSize.values)
         Choice(s, subtitleSizeLabel(l10n, s)),
@@ -189,6 +210,7 @@ class SettingsScreen extends ConsumerWidget {
               SettingsGroup(
                 title: l10n.settingsDownloads,
                 rows: [
+                  speedRow,
                   SettingsRow(
                     label: l10n.settingsDownloadFolder,
                     value: settings.downloadFolder ?? defaultDesktopFolder(),
@@ -215,6 +237,7 @@ class SettingsScreen extends ConsumerWidget {
                   style: text.caption,
                 ),
               ),
+              speedNote,
             ],
             // Android phones and tablets: downloads go to Movies/Cinemakom,
             // which the gallery lists (docs/DOWNLOADS.md §5.6a).
@@ -223,6 +246,7 @@ class SettingsScreen extends ConsumerWidget {
               SettingsGroup(
                 title: l10n.settingsDownloads,
                 rows: [
+                  speedRow,
                   SettingsRow(
                     label: l10n.settingsDownloadsInGallery,
                     value: galleryLabel(l10n, settings.downloadsInGallery),
@@ -247,6 +271,7 @@ class SettingsScreen extends ConsumerWidget {
                   style: text.caption,
                 ),
               ),
+              speedNote,
             ],
             const SizedBox(height: MarqueeSpace.xxl),
             SettingsGroup(
