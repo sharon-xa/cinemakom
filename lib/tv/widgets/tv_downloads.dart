@@ -466,7 +466,7 @@ Future<void> tvDownloadDetails(
     context,
     title: l10n.downloadDetails,
     subtitle: [
-      '${l10n.downloadDetailReason}: ${problemText(l10n, d.problem)}',
+      '${l10n.downloadDetailReason}: ${downloadProblemText(l10n, d)}',
       if (detail.isNotEmpty)
         '${l10n.downloadDetailEngine}: ${context.isolate(detail)}',
       if (sizes != null)
@@ -500,7 +500,7 @@ String tvDownloadStatus(
     d.isWaitingForConnection
         ? l10n.downloadWaitingConnection
         : l10n.downloadPaused,
-  DownloadStatus.failed => problemText(l10n, d.problem),
+  DownloadStatus.failed => downloadProblemText(l10n, d),
   DownloadStatus.checking => l10n.downloadChecking,
   DownloadStatus.complete => l10n.downloaded,
 };

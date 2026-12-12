@@ -370,6 +370,13 @@ String retryLabel(AppLocalizations l10n, RetryKind kind) => switch (kind) {
   RetryKind.downloadAgain => l10n.downloadAgain,
 };
 
+/// What stopped [d], as its row says it: a stop by Android isn't "no
+/// connection" (docs/DOWNLOADS.md §13.28).
+String downloadProblemText(AppLocalizations l10n, Download d) =>
+    d.stoppedBySystem
+    ? l10n.downloadProblemSystemStop
+    : problemText(l10n, d.problem);
+
 String problemText(AppLocalizations l10n, DownloadProblem? problem) =>
     switch (problem) {
       DownloadProblem.network => l10n.downloadProblemNetwork,

@@ -117,6 +117,7 @@
   "downloadOf": "{done} من {total}",
   "downloadSpeed": "{speed}/ث",
   "downloadProblemNetwork": "توقف: لا يوجد اتصال",
+  "downloadProblemSystemStop": "أوقفه أندرويد",
   "downloadProblemLinkExpired": "توقف: انتهت صلاحية الرابط",
   "downloadProblemInterrupted": "توقف: انقطع التنزيل",
   "downloadProblemServer": "توقف: خطأ في الخادم",

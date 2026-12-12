@@ -1744,6 +1744,40 @@ class DownloadsRepository {
     });
   }
 
+  /// An automatic continue of [d] whose fresh link couldn't be had though
+  /// the device is online: in the background with no download running,
+  /// Android gives the app no network (`Failed host lookup`), while a run
+  /// of the engine's has it (docs/DOWNLOADS.md §13.28). So the engine
+  /// continues with the link it has: its run refreshes it first
+  /// (`refreshSignedUrl`, on the same node) and asks for the same file
+  /// (`If-Match`). `false` when there's nothing to continue from: the row
+  /// fails as before.
+  Future<bool> _resumeInEngine(Download d) async {
+    if (d.downloadedBytes <= 0) return false;
+    final queued = d.copyWith(
+      status: DownloadStatus.queued,
+      pausedByUser: false,
+      clearProblem: true,
+      updatedAt: _clock(),
+    );
+    if (!await _downloader.resume(
+      d.videoId,
+      null,
+      notice: _taskNotice(queued, _displayName(queued)),
+    )) {
+      return false;
+    }
+    _reconnectAttempts.remove(d.videoId);
+    await _store.put(queued);
+    _userPausedAt.remove(d.videoId);
+    _log(
+      '${d.videoId} ${d.status.name} -> queued (resume, no link from here: '
+      'the engine refreshes it) '
+      'bytes=${queued.downloadedBytes}/${queued.totalBytes ?? "?"}',
+    );
+    return true;
+  }
+
   /// A resume that found nothing to do: started already, or stopped again.
   static ResumeOutcome _alreadyGoing(Download d) =>
       d.status == DownloadStatus.queued ||
@@ -1780,6 +1814,9 @@ class DownloadsRepository {
         // The network is back but the API isn't reachable yet.
         _retryReconnect(videoId);
         return const ResumeFailed(DownloadProblem.network);
+      }
+      if (automatic && _online && await _resumeInEngine(d)) {
+        return const ResumeStarted(startedOver: false);
       }
       await _fail(d, DownloadProblem.network);
       return const ResumeFailed(DownloadProblem.network);

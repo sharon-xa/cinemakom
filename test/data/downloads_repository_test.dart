@@ -1389,6 +1389,100 @@ void main() {
       expect(env.downloader.enqueued, hasLength(1), reason: 'not again from 0');
     });
 
+    // docs/DOWNLOADS.md §13.28: in the background with no download running,
+    // Android gives the app no network, so its fresh link can't be had;
+    // the engine's run can, and refreshes the link itself.
+    test('a stop by the system in the background: no fresh link from the '
+        'app, so the engine continues with the link it has', () async {
+      var down = false;
+      final e = Env(
+        routes: [
+          (
+            (ApiRequest r) => down && r.path.startsWith('transcoddedFiles'),
+            (ApiRequest r) => offline,
+          ),
+        ],
+      );
+      addTearDown(() {
+        e.repo.dispose();
+        e.connectivity.close();
+        e.dir.deleteSync(recursive: true);
+      });
+      await e.start();
+      await e.repo.download(movie, source: await e.source('720p'));
+      e.downloader.send(
+        const DownloaderProgress('3119279', fraction: 0.4, expectedBytes: 1000),
+      );
+      await e.settle();
+      down = true;
+      e.downloader.send(
+        const DownloaderStatus(
+          '3119279',
+          DownloaderState.failed,
+          detail: 'TaskException: Task was stopped by the system',
+        ),
+      );
+      await e.settle();
+      final stopped = (await e.store.get(movie.id))!;
+      expect(stopped.stoppedBySystem, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      await e.settle();
+      expect(e.downloader.resumed, [(movie.id, null)]);
+      final d = (await e.store.get(movie.id))!;
+      expect(d.status, DownloadStatus.queued);
+      expect(d.problem, isNull);
+      expect(d.downloadedBytes, 400);
+      expect(e.downloader.enqueued, hasLength(1), reason: 'not again from 0');
+      expect(
+        EventLog.instance.recent.map((l) => l.message),
+        contains(contains('the engine refreshes it')),
+      );
+    });
+
+    test(
+      'no fresh link and nothing to continue from: fails as before',
+      () async {
+        var down = false;
+        final e = Env(
+          routes: [
+            (
+              (ApiRequest r) => down && r.path.startsWith('transcoddedFiles'),
+              (ApiRequest r) => offline,
+            ),
+          ],
+        );
+        addTearDown(() {
+          e.repo.dispose();
+          e.connectivity.close();
+          e.dir.deleteSync(recursive: true);
+        });
+        await e.start();
+        await e.repo.download(movie, source: await e.source('720p'));
+        e.downloader.send(
+          const DownloaderProgress(
+            '3119279',
+            fraction: 0.4,
+            expectedBytes: 1000,
+          ),
+        );
+        await e.settle();
+        down = true;
+        e.downloader.resumeAllowed = false;
+        e.downloader.send(
+          const DownloaderStatus(
+            '3119279',
+            DownloaderState.failed,
+            detail: 'TaskException: Task was stopped by the system',
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        await e.settle();
+        final d = (await e.store.get(movie.id))!;
+        expect(d.status, DownloadStatus.failed);
+        expect(d.problem, DownloadProblem.network);
+      },
+    );
+
     test('a network failure while offline waits for the connection; one '
         'that cannot continue from its bytes stays failed', () async {
       await env.start();
@@ -2622,7 +2716,7 @@ void main() {
       expect(e.api.probes.last.$2, etag);
       final (id, url) = e.downloader.resumed.single;
       expect(id, movie.id);
-      expect(Uri.parse(url).host, 'cndw3.shabakaty.com');
+      expect(Uri.parse(url!).host, 'cndw3.shabakaty.com');
       final d = (await e.store.get(movie.id))!;
       expect((d.downloadedBytes, d.startedOver, d.etag), (400, false, etag));
     });
@@ -2762,7 +2856,7 @@ void main() {
         await e.settle();
         await e.settle();
         final (_, url) = e.downloader.resumed.single;
-        expect(Uri.parse(url).host, 'cndw1.shabakaty.com');
+        expect(Uri.parse(url!).host, 'cndw1.shabakaty.com');
         expect(e.api.probes.last.$2, etag);
       },
     );

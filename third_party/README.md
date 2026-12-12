@@ -267,7 +267,8 @@ after its check (H). Everything else is upstream's:
      file isn't whole keeps it when a range's marker falls short of its size
      (`InPlaceFinish.shortRanges`): those ranges are set back to failed with
      their markers as resume data, the chunk list is posted, and the run
-     fails as a connection error, so the engine's retry resumes them. Only
+     fails as a connection error, so the app (or, for a parent that was
+     resumed, the engine's own retry) resumes them. Only
      when every marker is full (the file was changed or deleted outside) do
      the file and markers go, as before. The finish's file decision is
      `InPlaceFinish.step`. JVM tests in `FinishTest`.

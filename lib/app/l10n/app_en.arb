@@ -560,6 +560,10 @@
   "@downloadProblemNetwork": {
     "description": "A download failed for the network"
   },
+  "downloadProblemSystemStop": "Stopped by Android",
+  "@downloadProblemSystemStop": {
+    "description": "Android stopped the download's background job (a time limit or the battery saver); it continues by itself"
+  },
   "downloadProblemLinkExpired": "Stopped: link expired",
   "@downloadProblemLinkExpired": {
     "description": "A download failed because the signed link expired"

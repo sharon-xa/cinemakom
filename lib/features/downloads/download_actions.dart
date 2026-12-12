@@ -417,7 +417,7 @@ Future<void> showDownloadDetails(
               Text(l10n.downloadDetailReason, style: text.caption),
               const SizedBox(height: 2),
               Text(
-                problemText(l10n, d.problem),
+                downloadProblemText(l10n, d),
                 style: text.body.copyWith(color: MarqueeColors.ember),
               ),
               const SizedBox(height: MarqueeSpace.m),
@@ -585,7 +585,7 @@ String downloadStateLabel(
       d!.isWaitingForConnection
           ? l10n.downloadWaitingConnection
           : l10n.downloadPaused,
-    DownloadStatus.failed => problemText(l10n, d!.problem),
+    DownloadStatus.failed => downloadProblemText(l10n, d!),
     DownloadStatus.queued => l10n.downloadQueued,
     DownloadStatus.checking =>
       progress == null
@@ -625,7 +625,7 @@ class EpisodeDownloadButton extends ConsumerWidget {
           : d.status == DownloadStatus.complete
           ? (missing ? l10n.downloadFileRemoved : l10n.downloaded)
           : d.status == DownloadStatus.failed
-          ? problemText(l10n, d.problem)
+          ? downloadProblemText(l10n, d)
           : d.status == DownloadStatus.checking
           ? l10n.downloadChecking
           : l10n.downloadingStatus,

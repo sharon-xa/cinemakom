@@ -541,7 +541,7 @@ class BackgroundFileDownloader implements Downloader {
   @override
   Future<bool> resume(
     String taskId,
-    String url, {
+    String? fresh, {
     DownloadTaskNotice? notice,
   }) async {
     _unconfirmedPauses.remove(taskId);
@@ -553,6 +553,7 @@ class BackgroundFileDownloader implements Downloader {
     // Resume sends the task it's given, so the partial file continues from
     // the fresh signed URL (docs/PLAN.md Phase 6), with every retry again
     // and the URL refresh set for the new URL.
+    final url = fresh ?? task.url;
     final ok = await _fd.resume(
       task.copyWith(
         url: url,

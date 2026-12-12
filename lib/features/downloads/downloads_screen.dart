@@ -228,7 +228,7 @@ class _ActiveRow extends ConsumerWidget {
         ?sizes,
       ]),
       DownloadStatus.failed => context.joinMeta([
-        problemText(l10n, d.problem),
+        downloadProblemText(l10n, d),
         // Its saved bytes can't be used: say so before Start over
         if (retry == RetryKind.startOver) l10n.downloadCantContinue else ?sizes,
       ]),

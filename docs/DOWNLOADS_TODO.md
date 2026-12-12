@@ -186,7 +186,7 @@
   - Deleting the finished 28 GB film freed its space ~2 minutes later: the system's media indexing (`media.extractor`, `com.oplus.dmp`) had it open after the app added it to the media library. The Downloads tab's "free" figure is wrong until then.
   - **To do (maybe):** nothing in the app, or re-read the free space a little later after a big delete.
 
-- [ ] **23. A system stop that isn't about the network, in the background** *(found 2026-12-12)*
+- [x] **23. A system stop that isn't about the network, in the background** *(found 2026-12-12; fixed the same day, DOWNLOADS.md §13.28: the continue goes through the engine when the app has no network, and the row says "Stopped by Android". Seen on the phone)*
   - **Seen:** after `cmd jobscheduler timeout`, the row said "Stopped: no connection" while Wi-Fi was fine, and the app's continue 5 s later failed in the background (`Failed host lookup`: a background app without a job has no network), so the download waited ~80 s until the app was opened. Real stops are mostly the job's network constraint (then a network change continues it); a timeout or quota stop in the background would wait for the app.
   - **To do:** decide whether a system stop should re-enqueue through the engine (a new job has network) rather than the app's own fetch, and give it its own label ("Waiting", not "no connection").
 

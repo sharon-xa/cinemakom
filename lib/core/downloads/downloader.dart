@@ -228,8 +228,10 @@ abstract interface class Downloader {
   /// Continues [taskId] from its partial file with [url] (a fresh signed
   /// URL), showing [notice] in its notification (the per-task texts are
   /// lost when the app restarts). `false` when there's nothing to continue
-  /// from.
-  Future<bool> resume(String taskId, String url, {DownloadTaskNotice? notice});
+  /// from. A `null` [url] keeps the link the task has: the engine's run
+  /// refreshes it before it starts (`refreshSignedUrl`), so the app needs
+  /// no network of its own (docs/DOWNLOADS.md §13.28).
+  Future<bool> resume(String taskId, String? url, {DownloadTaskNotice? notice});
 
   Future<void> cancel(String taskId);
 

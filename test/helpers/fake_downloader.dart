@@ -17,7 +17,7 @@ class FakeDownloader implements Downloader {
 
   final enqueued = <DownloadJob>[];
   final paused = <String>[];
-  final resumed = <(String, String)>[];
+  final resumed = <(String, String?)>[];
 
   /// The notification each [resume] was given, by task ID.
   final resumeNotices = <String, DownloadTaskNotice?>{};
@@ -105,7 +105,7 @@ class FakeDownloader implements Downloader {
   @override
   Future<bool> resume(
     String taskId,
-    String url, {
+    String? url, {
     DownloadTaskNotice? notice,
   }) async {
     resumed.add((taskId, url));

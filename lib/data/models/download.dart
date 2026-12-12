@@ -192,6 +192,14 @@ class Download {
   bool get isWaitingForConnection =>
       status == DownloadStatus.paused && !pausedByUser;
 
+  /// Failed because Android stopped the download's job ("Task was stopped
+  /// by the system"): its network gone, or a timeout or quota with the
+  /// network up (docs/DOWNLOADS.md §13.28).
+  bool get stoppedBySystem =>
+      status == DownloadStatus.failed &&
+      problem == DownloadProblem.network &&
+      (problemDetail?.contains('stopped by the system') ?? false);
+
   /// Saved progress as a 0–1 fraction (for paused/failed/idle rows).
   double get savedFraction {
     if (status == DownloadStatus.complete) return 1;
