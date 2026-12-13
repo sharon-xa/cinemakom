@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:cinemakom/core/downloads/connectivity_monitor.dart';
 import 'package:fake_async/fake_async.dart';
@@ -61,6 +62,56 @@ void main() {
       expect(defaultRoute(both, ''), 'enp8s0 0100A8C0');
     });
   });
+
+  // The real tables of the machine it runs on, against Windows' own words.
+  // With the cable out the default route stays, on an interface that is down
+  // (docs/DOWNLOADS.md §13.54).
+  test('Windows: the routes and interfaces are read right', () async {
+    Future<List<String>> ask(String command) async {
+      final r = await Process.run('powershell', [
+        '-NoProfile',
+        '-Command',
+        command,
+      ]);
+      return [
+        for (final line in '${r.stdout}'.split('\n'))
+          if (line.trim().isNotEmpty) line.trim(),
+      ];
+    }
+
+    final routes = await ask(
+      r"Get-NetRoute | ? { $_.DestinationPrefix -in '0.0.0.0/0','::/0' } | "
+      '% ifIndex | Sort-Object -Unique',
+    );
+    expect(windowsDefaultRoutes(), {for (final i in routes) int.parse(i)});
+
+    final adapters = await ask(
+      r'Get-NetAdapter | % { "$($_.ifIndex) $($_.ifOperStatus)" }',
+    );
+    expect(adapters, isNotEmpty);
+    for (final line in adapters) {
+      final [index, status] = line.split(' ');
+      expect(
+        windowsInterfaceIsUp(int.parse(index)),
+        status == 'Up',
+        reason: line,
+      );
+    }
+    expect(windowsInterfaceIsUp(1), isFalse, reason: 'the loopback');
+    expect(windowsInterfaceIsUp(987654), isFalse, reason: 'no such interface');
+  }, skip: !Platform.isWindows);
+
+  test('Windows: online says which interface, offline none', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final network = await PlatformConnectivityMonitor().networks.first;
+    expect(network.online, windowsDefaultRoutes().any(windowsInterfaceIsUp));
+    if (network.online) {
+      expect(windowsInterfaceIsUp(int.parse('${network.id}')), isTrue);
+    } else {
+      expect(network.id, isNull);
+    }
+  }, skip: !Platform.isWindows);
 
   group('the desktop poller', () {
     setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.linux);

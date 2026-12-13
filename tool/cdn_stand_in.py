@@ -32,6 +32,8 @@ Control (GET on the front; each answers JSON):
   /_silent?after=<bytes>    the next node answer longer than <after> stops
                             sending after <after> bytes and keeps the
                             connection open
+  /_mute                    the next GET of more than one byte gets no answer
+                            at all, its connection open
   /_corrupt                 the next node answer that holds the file's
                             middle byte sends it changed (one bit), the
                             ETag and size as always: a copy damaged on the
@@ -71,7 +73,7 @@ def reset():
         LOG.clear()
         STATE.clear()
         STATE.update(version=1, data=data, etag=etag,
-                     down=set(), front_down=False, cuts=[], silent=[],
+                     down=set(), front_down=False, cuts=[], silent=[], mute=0,
                      corrupt=0)
 
 
@@ -159,6 +161,10 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 STATE['silent'].append(int(q['after']))
             return self._json({'silent': len(STATE['silent'])})
+        if url.path == '/_mute':
+            with LOCK:
+                STATE['mute'] += 1
+            return self._json({'mute': STATE['mute']})
         if url.path == '/_corrupt':
             with LOCK:
                 STATE['corrupt'] += 1
@@ -223,6 +229,16 @@ class Handler(BaseHTTPRequestHandler):
                 log(entry)
                 return self._send(416, [('Content-Range', '*/%d' % size)])
             status = 206
+        with LOCK:
+            muted = STATE['mute'] > 0 and end > start
+            if muted:
+                STATE['mute'] -= 1
+        if muted:
+            entry['muted'] = True
+            log(entry)
+            time.sleep(ARGS.silent_seconds)
+            self.close_connection = True
+            return
         # A cut or a silence is for an answer that reaches it: never a
         # probe's single byte.
         length = end - start + 1

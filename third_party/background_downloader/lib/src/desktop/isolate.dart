@@ -35,6 +35,56 @@ var isCanceled = false;
 var _sentFinalStatus = false;
 final cancelCompleter = Completer<void>();
 
+// Cinemakom (patch AK, docs/DOWNLOADS.md §13.55): completes when the task is
+// told to pause or to cancel, so a download ends then and not at its next
+// bytes: on a dead connection none come, and it lived on for 60 s
+final _stopCompleter = Completer<void>();
+
+/// Thrown into a download's bytes when it's told to stop (patch AK)
+class _Stopped implements Exception {
+  const _Stopped();
+}
+
+void _stop() {
+  if (!_stopCompleter.isCompleted) _stopCompleter.complete();
+}
+
+/// What [answer] gives, or null as soon as the task is told to stop (patch AK)
+Future<T?> answerOrStop<T extends Object>(Future<T> Function() answer) {
+  if (_stopCompleter.isCompleted) return Future.value();
+  return Future.any<T?>([
+    answer(),
+    _stopCompleter.future.then((_) => null),
+  ]);
+}
+
+/// [bytes], ending with an error as soon as the task is told to stop, its
+/// connection closed (patch AK)
+Stream<List<int>> untilStopped(Stream<List<int>> bytes) {
+  late final StreamController<List<int>> out;
+  StreamSubscription<List<int>>? source;
+  out = StreamController<List<int>>(
+    sync: true,
+    onListen: () {
+      source = bytes.listen(
+        out.add,
+        onError: out.addError,
+        onDone: out.close,
+      );
+      _stopCompleter.future.then((_) {
+        if (out.isClosed) return;
+        source?.cancel().ignore();
+        out.addError(const _Stopped());
+        out.close();
+      });
+    },
+    onPause: () => source?.pause(),
+    onResume: () => source?.resume(),
+    onCancel: () => source?.cancel(),
+  );
+  return out.stream;
+}
+
 // additional parameters for final TaskStatusUpdate
 TaskException? taskException;
 String? responseBody;
@@ -188,12 +238,14 @@ Future<void> listenToIncomingMessages(
         if (!cancelCompleter.isCompleted) {
           cancelCompleter.complete();
         }
+        _stop();
         if (task is ParallelDownloadTask) {
           cancelParallelDownloadTask(task, sendPort);
         }
 
       case 'pause':
         isPaused = true; // checked in loop elsewhere
+        _stop();
         if (task is ParallelDownloadTask) {
           pauseParallelDownloadTask(task, sendPort);
         }
@@ -276,6 +328,9 @@ Future<TaskStatus> transferBytes(
             return bytes;
           }),
     );
+  } on _Stopped {
+    // Cinemakom (patch AK)
+    resultStatus = isCanceled ? TaskStatus.canceled : TaskStatus.paused;
   } catch (e) {
     if (resultStatus == TaskStatus.complete) {
       // this was an unintentional error thrown within the stream processing

@@ -46,6 +46,8 @@ The goal: **a download the user starts always finishes**, whether the app is ope
 | 17 | **"Downloaded" is said only for a verified file** *(2026-12-09)*: on Android the engine's own "complete" notification is held back, and the app posts "Downloaded" or "Damaged" after its check (§13.14). | The engine said "Downloaded" before the check, and kept saying it when the file then failed. |
 | 18 | **A damaged row's button shows a download arrow** *(2026-12-09)*, not Retry's ↻ (the TV shows the words). | Download again fetches the file from 0. |
 | 19 | **The user can pick the download speed** *(2026-12-12)*: Settings → Downloads → Download speed: Light (2), Standard (4, the default), Fast (6), on phones, tablets and desktop. | Internet plans differ a lot. Why never 1 and never over 6: §13.31. |
+| 20 | **A Windows PC stays awake while a download runs** *(2026-12-12)*: it doesn't sleep by itself, the screen may still turn off (§13.51). Not while downloads are paused, waiting or finished. | Left alone, the PC slept after its idle time and the download stopped until someone woke it. |
+| 21 | **Range files are hidden in Explorer on Windows** *(2026-12-12)*, as `.partial` is (§13.49). | A dot hides them on Linux only; beside the finished videos they looked like broken ones. |
 
 ## 3. What was wrong at the start (root causes)
 
@@ -79,7 +81,7 @@ The Odyssey (2026, `3156005`) at 4K really is 28,611,233,360 bytes. The WorkMana
 
 ### 3.7 A failed finishing copy starts the whole file over *(2026-11-26, not fixed)*
 
-On desktop, on one connection, the engine copies the temp file into place (`download_isolate.dart`, `copySync`). If that throws, the task fails **with resume data for a temp file that is already complete**; the retry asks past the end, is refused, and starts from 0, up to 10 times. It looks like `running -> queued` at 99%, and the error is only in the library's own log. A user could hit it when the destination stops being writable or the disk fills up near the end: rare, since the temp file sits in the destination's `.partial` folder. A fix would finish such a task from its temp file, or fail it as *can't write*.
+On desktop, on one connection, the engine copies the temp file into place (`download_isolate.dart`, `copySync`). If that throws, the task fails **with resume data for a temp file that is already complete**; the retry asks past the end, is refused, and starts from 0, up to 10 times. It looks like `running -> queued` at 99%, and the error is only in the library's own log. A user could hit it when the destination stops being writable or the disk fills up near the end: rare, since the temp file sits in the destination's `.partial` folder. **Fixed in §13.56.**
 
 ## 4. The rules (what must always be true)
 
@@ -138,7 +140,7 @@ These are the contract, each with a test (§9). Rules 11–16 are in §13.2.
 | Engine `failed` (final) | any active | `failed` with a reason (§5.5), or "Waiting for connection" when the network went (§13.21) or Cinemana can't be reached on it (§13.47) |
 | Engine `canceled`, within 30 s of the app's own cancel | | ignored |
 | Any other `canceled` (the notification's Cancel), when the engine no longer has the task | any active | removed like an in-app cancel |
-| User deletes | any | row and files removed, the engine's record dropped (§13.23 fault 5) |
+| User deletes | any | row and files removed, the engine's record dropped (§13.23 fault 5); its video open in another program (Windows): nothing changes (§13.52) |
 
 Engine events, user actions, reconcile and cleanup run one at a time (`_serial`).
 
@@ -288,7 +290,7 @@ lib/features/downloads/                  # phone and desktop screens; download_f
 lib/features/settings/gallery_flow.dart  # Gallery and video apps §5.6a
 lib/tv/…/tv_downloads*.dart              # the same states on the TV
 android/app/…/NoMedia.kt, MainActivity.kt  # .nomedia, the network callbacks, free space
-third_party/background_downloader/       # the engine; our patches A–AG are listed in third_party/README.md
+third_party/background_downloader/       # the engine; our patches A–AL are listed in third_party/README.md
 ```
 
 ## 7. Logging
@@ -316,10 +318,10 @@ The URL refresh runs in the engine's isolate (desktop) or a background isolate (
 |---|---|
 | `downloads_test` | Live: pause, resume, offline play, a dead connection, two downloads with one name, delete, the bar at 100% before the join, no made-up speeds |
 | `downloads_recovery_test` | Live: a final failure, then Retry from its bytes; an expiring URL replaced |
-| `downloads_cdn_test` | 1–2 live (a node's `503`, a cut through `tool/cut_proxy.py`); 3–10 on `tool/cdn_stand_in.py`: a cut, a changed file, a node down, every node down, the front down, a silent connection, a Pause before the first answer, a Pause as the last range ends |
+| `downloads_cdn_test` | 1–2 live (a node's `503`, a cut through `tool/cut_proxy.py`); 3–12 on `tool/cdn_stand_in.py`: a cut, a changed file, a node down, every node down, the front down, a silent connection, a Pause before the first answer, a Pause as the last range ends, a Pause and Resume on dead connections and on ones that never answer |
 | `downloads_verify_test` | One file of each ETag kind verifies; a damaged copy shows "Damaged" and Download again fetches it whole |
 | `downloads_ranges_test` | One connection against 4 ranges, three pairs; ranges start together with `If-Match`; the second download waits |
-| `tool/killed_download_test.sh [4\|1]` | `SIGKILL` at 40%, then continued from each range's bytes |
+| `tool/killed_download_test.sh [4\|1] [resumed]` | `SIGKILL` at 40% (`resumed`: after a pause and a resume, §13.53), then continued from each range's bytes |
 | `tool/api_contract_check.dart` | The CDN's download contract still holds (§13.13) |
 
 The speed test asks for 3× only in pairs whose one connection ran at the usual rate (7 MB/s or less), and 0.8× otherwise: the CDN sometimes gives one connection a burst of 8–13 MB/s.
@@ -360,7 +362,6 @@ The rule was never to fork it; where the engine itself loses bytes (§5.5 point 
 **For the owner's review:**
 - A season's waiting rows show in a jumbled order (newest added first, within milliseconds), while the queue runs them in order.
 - A download that finishes with no Flutter side running is checked at the next start, so until then its notification just goes away.
-- On Windows a `.chunk` file shows in Explorer while it downloads.
 - The slowest range sets the time: splitting what's left of it when another finishes would close that gap. Not planned.
 
 **Not measured or seen on a device:** a weaker phone than the OnePlus (the per-block MD5 and the check); a finish whose network goes quiet just before it; a multipart file with a part the ranges couldn't hash; whether the ~4 MB/s cap per connection depends on the hour (API.md §3).
@@ -779,3 +780,67 @@ The TV moved to the phone's hotspot (mobile data: online, Cinemana silent) in th
 **Checked on the TV** (a profile build), 1080p films: the app left and the hotspot joined with 492 MB saved: "Waiting for connection" for 2½ minutes, home again, and it continued by itself within 1 s, the markers only growing. The app killed and opened on the hotspot: 10 s without a URL, no kill, 3.2 GB kept. That film (3.6 GB) verified at the end. Wi-Fi off for a minute: 147 MB kept, continued 1.4 s after it was back.
 
 **Open:** while such a download waits, the row shows the bytes from when the app was left (37 MB, with 492 MB saved). It's only the number: the resume starts from every byte, and the row is right once it runs.
+
+### 13.49 Range files hidden on Windows (patch AH) *(2026-12-12, decision 21)*
+
+On desktop a range downloads in `.partial` and is copied beside the destination when it finishes, so `.<name>.<n>.chunk.mp4` showed in Explorer until the join. Windows copies a file's attributes with it, so the partial file is hidden just before the copy and the range's file is never seen.
+- **The joined file is shown before its rename**, never after: an app killed between the two can't leave the user's video hidden.
+- Windows refuses to start a hidden file over (`CREATE_ALWAYS`), so one left by a killed run is shown first.
+- Paths over 260 characters go through the `\\?\` form: Dart's file calls cope with them, so the attribute calls must too.
+
+### 13.50 A busy file on Windows lost the whole download (patch AI) *(2026-12-12)*
+
+Windows refuses to rename or delete a file another program has open, and virus scanners, the search indexer and Explorer's thumbnails open each new video for a moment. Two places took that for a final failure:
+- **The join** (`stitchChunks`): its failure path deletes every range, so a fully downloaded file was lost at its last step. It now waits up to 30 s (`whileBusy`). A range that stays open is left for the cleanup; a joined file that stays open is copied into place.
+- **The kept resume data** (`KeptResumeStore`): the write was dropped silently, and the Retry it was for started over. Its rename is tried again for about 5 s.
+
+Found by `kept_resume_store_test` failing once on a busy PC. Tests: `join_busy_test` holds a range open during the join (three of its cases failed before the fix).
+
+### 13.51 A Windows PC stays awake while a download runs *(2026-12-12, decision 20)*
+
+`DownloadsKeepAwake` (`lib/core/platform/keep_awake.dart`) holds a Windows power request (`PowerRequestSystemRequired`) while a row is `running` or `checking`, and for a minute after, so the gap between two downloads or a short retry doesn't let an idle PC sleep. `powercfg /requests` (as administrator) lists it as "Cinemakom is downloading a video". Not `SetThreadExecutionState`: that is one state a thread, and the player's wakelock clears it. The lid, the Sleep button and a closed app work as always; on battery, Windows itself may end the request some minutes after the screen turns off. Linux is unchanged.
+
+### 13.52 Deleting a video that's open in another program (Windows) *(2026-12-12)*
+
+Windows doesn't delete a file that a player has open. The delete took that for "already gone": the row went and the video stayed on the disk for good, since the cleanup never touches a video no row claims (§5.7). Now the video goes first. If another program still has it open after 2 s, **the download stays as it was** and the app says so ("Not deleted: the video is open in another program…"); `delete`, `deleteTitle` and `deleteEach` say what stayed, and the rest of a season is deleted. Only Windows' sharing and lock errors count as open: any other error removes the row as before, so a download can always be removed.
+
+### 13.53 Killed after a resume, a download started over (patch AJ) *(2026-12-12)*
+
+On desktop, starting a task takes its resume data out of the storage. A first start in ranges stores its list of ranges again at once (patch F), but a resume didn't. So an app killed after **any** resume (the user's, or the one that follows an earlier kill) had no list at the next start: the download began again at 0 without a word in the log, and the janitor later removed the ranges it had saved. A resume now stores the list as well. Windows and Linux; Android only reads the list, and one connection needs none (its partial file is enough).
+
+Found by hand (W-12): 285 MB of 710 downloaded twice. The kill test never paused before its kill; `tool/killed_download_test.sh 4 resumed` does, and failed before the fix.
+
+### 13.54 Windows never noticed a lost network *(2026-12-12)*
+
+The desktop network watch (§13.23, fault 3) asked Windows for the best interface to a public address (`GetBestInterface`) and took its failure for "no network". With the cable out it doesn't fail: on the owner's PC the default route stays in the table, on an interface that is down. The row went on saying "28 MB/s" until the 90 s stall guard stepped in, and nothing was waiting for the network to come back.
+
+Now a Windows PC is online while **a default route (IPv4 or IPv6) leads through an interface that is up** (`GetIpForwardTable2`, `GetIfEntry2`). Measured once a second through a real cut: the route stayed all along, the interface was down from the first second to the last. `connectivity_monitor_test` checks both readings against PowerShell's on any Windows machine.
+
+### 13.55 A resume soon after a cut stood still (patch AK) *(2026-12-12)*
+
+Found with the real cable (W-11): out for 40 s, back in, and the row said it was downloading while no byte came for 105 s, until the 90 s stall guard (§13.23) ran it again. With the cable out for 2 or 24 minutes it continued within 4 s.
+
+On desktop a range looked at "pause" only when its next bytes arrived. On a dead connection none do, so after the pause it lived on until its 60 s read timeout, its bytes not yet given as resume data. A resume within that minute started the same range a second time beside it. This is very likely §13.23's fault 4 too, the race seen once in 20 cuts on Linux.
+
+Now (desktop only):
+1. **A download ends the moment it's told to pause or cancel**, also while it waits for bytes or for an answer, and gives its bytes back (`untilStopped`, `answerOrStop`).
+2. **A range never runs twice at once:** a resume waits for its last run to end, and a retry is dropped if the range runs again already.
+3. **A pause that reaches a range still starting is kept**; before, it was lost, and the range ran on without its parent.
+
+`downloads_cdn_test` 11 (every connection silent, then Pause and Resume) took 59 s before and under 1 s now; 12 does it with answers that never come (the stand-in's `/_mute`). The stall guard stays.
+
+### 13.56 A disk that fills up lost the download (patch AL) *(2026-12-13)*
+
+Found by hand on Windows (W-16), on a USB stick that filled up during a 1.8 GB film. Linux runs the same code. The app never said "Not enough space": the engine tried again, its ranges were whole already, so they asked past their end (416), and the download started over from 0, or stopped as "The download stopped".
+
+Most of it came from one step: a finished range was **copied** from `.partial` to beside the video, though both are on one drive. That took room for the ranges twice, and on a slow disk minutes without a byte, which the 90 s stall guard (§13.23) took for a dead connection.
+
+Now (desktop):
+1. **A finished file is renamed into place** (`moveIntoPlace`), and copied only between two drives. The partial files follow the download folder when it's changed (`usePartialDir`), not from the next start on, so both are on one drive.
+2. **A full disk isn't tried again** (`diskIsFull`, by the error's number: Windows says it in its own language). The download stops at once with "Not enough space on this device".
+3. **Nothing saved is lost:** a partial file counts as long as it is, not as many bytes as came; one that couldn't be moved gives back its last byte, so a Retry has something to ask for; a join that fails deletes no range, and the next one goes on from where it stopped. A range whose file is gone is downloaded again, alone.
+4. **The space check counts the join**, which holds one range twice (`downloadJoinBytes`): a quarter of the film in 4 ranges. Without it a film could pass the check and stop at its last step.
+
+Also fixed: "… free" is read again when the download folder changes, and "Downloads use …" counts a film being checked whole, not only as far as the check has read.
+
+`downloads_full_disk_test` fills a small spare drive as the bytes come, as parts come from another drive, and as the ranges are joined. Each stops as `noSpace` within seconds, twice, and finishes after the disk has room, with no byte that was saved fetched again.

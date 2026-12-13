@@ -13,8 +13,10 @@ import '../exceptions.dart';
 import '../models.dart';
 import '../task.dart';
 import '../utils.dart';
+import 'busy_file.dart';
 import 'desktop_downloader.dart';
 import 'download_isolate.dart';
+import 'hidden_file.dart';
 import 'isolate.dart';
 
 /// A [ParallelDownloadTask] pings the server to get the content-length of the
@@ -170,6 +172,12 @@ Future<void> doParallelDownloadTask(
         chunk.status = TaskStatus.enqueued;
       }
     }
+    await _recheckRanges(); // Cinemakom (patch AL)
+    // Cinemakom (patch AJ, docs/DOWNLOADS.md §13.53): starting this run took
+    // the list from the storage, so it's stored again, as a first start does
+    // (patch F). Before, an app killed after any resume found no list at the
+    // next start, and the download started over
+    sendPort.send(('resumeData', jsonEncode(chunks), -1, null));
     parallelDownloadContentLength = chunks.fold(
       0,
       (previousValue, chunk) =>
@@ -269,6 +277,9 @@ Future<void> chunkStatusUpdate(
     final newStatusUpdate = updateChunkStatus(update);
     switch (newStatusUpdate) {
       case TaskStatus.complete:
+        // Cinemakom (patch AL): every range is here, so a try again after a
+        // join that failed only joins them
+        sendPort.send(('resumeData', jsonEncode(chunks), -1, null));
         final result = await stitchChunks();
         _completeParallelTask(
           TaskStatusUpdate(
@@ -492,9 +503,16 @@ void pauseAllChunkTasks(SendPort sendPort) {
 /// destination, so the first is the file: the others are appended to it,
 /// each deleted once appended, and it's renamed into place. Finishing needs
 /// the file's size plus one chunk, never twice the file.
+///
+/// Cinemakom (patch AI, docs/DOWNLOADS.md §13.50): a file another program
+/// has open for a moment (Windows) is waited for. Before, it failed the join,
+/// which deletes every range: the whole download was lost at its last step.
+///
+/// Cinemakom (patch AL, docs/DOWNLOADS.md §13.56): a join that fails (the
+/// disk is full) deletes nothing, and the next one goes on where it stopped:
+/// the first file's length says which ranges it holds already.
 Future<TaskStatus> stitchChunks() async {
   IOSink? outStream;
-  var completed = false;
   try {
     final destPath = await parentTask.filePath();
     await verifyTaskDestinationPath(parentTask, destPath);
@@ -514,50 +532,125 @@ Future<TaskStatus> stitchChunks() async {
       for (final chunk in chunks) {
         if (await File(await chunk.task.filePath()).exists()) left = true;
       }
-      if (!left) {
-        completed = true;
-        return TaskStatus.complete;
-      }
+      if (!left) return TaskStatus.complete;
     }
     if (!await first.exists()) {
       throw const FileSystemException('Missing chunk file');
     }
+    final (:bytes, :ranges) = _joined(sorted, await first.length());
+    if (ranges == 0) {
+      throw const FileSystemException('Incomplete chunk file');
+    }
+    // Writable now: the stream below can't be opened again once it failed.
+    // What a failed join wrote of its last range goes
+    await whileBusy(() async {
+      final raf = await first.open(mode: FileMode.append);
+      try {
+        await raf.truncate(bytes);
+      } finally {
+        await raf.close();
+      }
+    });
     outStream = first.openWrite(mode: FileMode.append);
-    for (final chunk in sorted.skip(1)) {
+    final held = <File>[];
+    for (final (i, chunk) in sorted.indexed.skip(1)) {
       final inFile = File(await chunk.task.filePath());
+      if (i < ranges) {
+        held.add(inFile); // in already; gone, unless it was busy then
+        continue;
+      }
       if (!await inFile.exists()) {
         throw const FileSystemException('Missing chunk file');
       }
+      await whileBusy(() async => (await inFile.open()).close());
       await outStream.addStream(inFile.openRead());
       await outStream.flush();
-      await inFile.delete();
+      try {
+        await whileBusy(inFile.delete, limit: const Duration(seconds: 2));
+      } on FileSystemException {
+        held.add(inFile); // its bytes are in: never a reason to fail
+      }
     }
     await outStream.close();
     outStream = null;
     final outFile = File(destPath);
     if (await outFile.exists()) {
-      await outFile.delete();
+      await whileBusy(outFile.delete);
     }
-    await first.rename(destPath);
-    completed = true;
+    // Cinemakom (patch AH, docs/DOWNLOADS.md §13.49): shown before it has
+    // its name, so an app killed here can't leave the user's video hidden.
+    // The rename keeps the attribute, so if it couldn't be shown, again
+    if (!setHiddenOnWindows(first.path, false)) {
+      log.warning('Could not show ${first.path}');
+    }
+    try {
+      await whileBusy(() => first.rename(destPath));
+    } on FileSystemException catch (e) {
+      // Open for longer than that, but still readable: a copy finishes
+      log.warning('Could not rename ${first.path} ($e): copying it');
+      await first.copy(destPath);
+      held.add(first);
+    }
+    setHiddenOnWindows(destPath, false);
+    for (final file in held) {
+      if (!file.existsSync()) continue;
+      try {
+        await whileBusy(file.delete, limit: const Duration(seconds: 2));
+      } on FileSystemException {
+        // The app's cleanup removes a range file no download owns
+      }
+    }
   } catch (e) {
     logError(parentTask, e.toString());
     setTaskError(e);
     return TaskStatus.failed;
   } finally {
-    await outStream?.close();
-    if (!completed) {
-      for (final chunk in chunks) {
-        try {
-          final file = File(await chunk.task.filePath());
-          await file.delete();
-        } on FileSystemException {
-          // ignore
-        }
-      }
+    try {
+      await outStream?.close();
+    } on Object {
+      // It says again what failed above
     }
   }
   return TaskStatus.complete;
+}
+
+/// Cinemakom (patch AL): how many of the [sorted] ranges the joined file
+/// holds from its start, going by its [length] (the join only appends), and
+/// how many bytes those are. 0 when not even the first is whole.
+({int bytes, int ranges}) _joined(List<Chunk> sorted, int length) {
+  var bytes = 0;
+  for (final (i, chunk) in sorted.indexed) {
+    final size = chunk.toByte - chunk.fromByte + 1;
+    if (bytes + size > length) return (bytes: bytes, ranges: i);
+    bytes += size;
+  }
+  return (bytes: bytes, ranges: sorted.length);
+}
+
+/// Cinemakom (patch AL): a range the list calls complete but whose file is
+/// gone or short is downloaded again; without it the join would fail at
+/// every try.
+Future<void> _recheckRanges() async {
+  Future<int> lengthOf(String path) async {
+    final file = File(path);
+    return await file.exists() ? await file.length() : -1;
+  }
+
+  final sorted = chunks.sorted((a, b) => a.fromByte - b.fromByte);
+  if (sorted.isEmpty) return;
+  final total = sorted.last.toByte + 1;
+  if (await lengthOf(await parentTask.filePath()) == total) return;
+  final (bytes: _, :ranges) = _joined(
+    sorted,
+    await lengthOf(await sorted.first.task.filePath()),
+  );
+  for (final chunk in sorted.skip(ranges)) {
+    if (chunk.status != TaskStatus.complete) continue;
+    final size = chunk.toByte - chunk.fromByte + 1;
+    if (await lengthOf(await chunk.task.filePath()) == size) continue;
+    chunk.status = TaskStatus.enqueued;
+    chunk.progress = 0;
+  }
 }
 
 /// Returns a list of chunk information for this task, and sets

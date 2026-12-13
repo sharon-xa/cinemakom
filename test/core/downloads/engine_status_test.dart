@@ -47,6 +47,25 @@ void main() {
     expect((space.noSpace, space.fileError), (true, false));
   });
 
+  // Windows says its errors in its own language: the number is what counts.
+  test('a full disk on this machine, in any language', () {
+    final code = Platform.isWindows ? 112 : 28;
+    final full = TaskFileSystemException(
+      "FileSystemException: writeFrom failed, path = '/v/a' (OS Error: "
+      'لا توجد مساحة كافية, errno = $code)',
+    );
+    final s = failedWith(full);
+    expect((s.noSpace, s.fileError), (true, false));
+    expect(retryCantChange(full), isTrue);
+    for (final other in [
+      TaskFileSystemException('x (OS Error: x, errno = ${code}0)'),
+      TaskFileSystemException('SocketException: x, errno = $code'),
+      TaskConnectionException('x, errno = $code'),
+    ]) {
+      expect(diskIsFull(other), isFalse, reason: '$other');
+    }
+  });
+
   test('a timeout is a timeout, not a dropped connection', () {
     final s = failedWith(TaskConnectionException('Task timed out'));
     expect((s.timedOut, s.connectionError), (true, false));

@@ -6,9 +6,15 @@
 
 **What's left:**
 - **Linux:** a reboot mid-download (L-13) and the sign-off, both the owner's.
-- **Windows:** everything but W-1.
+- **Windows:** by hand: a disk that fills up once more on a release build (W-16, fixed), W-20 (a power cut), a restart of Windows (W-12), a sleep mid-download (W-18), the sign-off.
+- **Linux:** `tool/killed_download_test.sh 4 resumed` (patch AJ, DOWNLOADS.md §13.53), `downloads_cdn_test` with both range settings (patch AK, §13.55) and `downloads_full_disk_test` (patch AL, §13.56) once: the faults were there too.
 - **The phone:** an agent alone, with the phone unlocked and plugged in: P-25, one download over 6 hours (how: under P-25; the owner hasn't said yet when, it needs the phone for a night). With the owner: P-26.
 - **The TV:** T-16. The two copies of a range seen there are fixed (DOWNLOADS.md §13.40, 2026-12-13): the TV needs the new release. Build it from HEAD (patches up to AE), install it through adb (the owner gives the address), and try Clear progress on Details too (TV.md §7.3, not yet seen on the TV).
+
+**Windows, where it stopped** *(2026-12-13; branch `windows-downloads-testing`, the owner had to leave the PC)*
+1. Downloads, by hand, on a release build of this branch: a sleep and a restart of Windows mid-download, a power cut, and a disk that fills up (W-16: fixed, patch AL, and passed as a test on a virtual drive). The flaky network and the to-dos under W-14, W-15 and W-17 were done on 2026-12-13, after the rebase on main. After patch AK, W-1, W-2, W-3, W-5 and W-7 passed again; W-4 and W-6 weren't rerun.
+2. What changed since Windows was last checked (2026-12-10): the poster viewer and its Save, the new Details, Library and Downloads pages, the dialogs, the continue card's menu, the updated packages; and the player's integration tests.
+3. The release: an update from the public v2.0.0 (library schema 4 to 6), the installer, uninstaller and portable zip in Windows Sandbox (the owner turns it on), a truly empty first start, one CI run, the sign-off. The owner's decision (2026-12-12): **released unsigned**, with a short text in English and Arabic on the download page about the SmartScreen warning (still to be written).
 
 **How to use it**
 - Tick a box only when what it says **must be seen** was seen, with the date and the numbers.
@@ -51,7 +57,7 @@ Some failures can't be made on the live CDN on demand (a file that changes, ever
 
 ### 0.4 Never touch the owner's real downloads
 
-- Linux and Windows tests use isolated app data (`XDG_*` and `TMPDIR` on Linux, as the tests' headers say).
+- Linux tests use isolated app data (`XDG_*` and `TMPDIR`, as the tests' headers say). Windows has no such variables: the tests run on the app's real folders there (docs/DESKTOP.md §8.12), except W-7, whose test moves them itself.
 - **On Android, `flutter drive` and integration tests reinstall the app and wipe its data**, downloads included. Run the automatic tests first, then install the release APK for the by-hand part. Never run them with downloads worth keeping on the device.
 
 ---
@@ -130,36 +136,61 @@ Done 2026-12-10 and 11, except L-13's reboot and the sign-off. It found six faul
 
 ## 3. Windows
 
-Never run on Windows yet. New there: the join (the first range renamed over the destination, which Windows only allows after deleting it) and the `.chunk` files showing in Explorer while they download (cosmetic).
+Started 2026-12-12 (Windows 11 Pro 25H2, cable, branch `windows-downloads-testing`). Three faults found on the way, all fixed: an app killed after any resume started its download over (§13.53, Linux too); a file another program has open failed the join and lost the whole download (DOWNLOADS.md §13.50), and a delete left an open video on the disk for good (§13.52). New there too: range files hidden in Explorer (§13.49) and the PC kept awake (§13.51).
+
+W-3, W-5 and W-6 ran on the code before those fixes (`cb8e1b1`); W-2 and W-7, which the new join could change, ran on both.
 
 **Automatic** (on the Windows machine; the stand-in and proxy need Python there, or run them on this PC and point the tests at it):
-- [x] W-1 `fvm flutter test` green. *(2026-12-09: all 1584 pass after the Windows fix `d6c78e0`, docs/DESKTOP.md §8.12)*
-- [ ] W-2 `integration_test/downloads_test.dart -d windows`, 4 ranges and 1.
-- [ ] W-3 `integration_test/downloads_recovery_test.dart -d windows`, 4 and 1.
-- [ ] W-4 `integration_test/downloads_ranges_test.dart -d windows` with the stand-in: all three cases.
-- [ ] W-5 `integration_test/downloads_cdn_test.dart -d windows` with the stand-in and proxy.
-- [ ] W-6 `integration_test/downloads_verify_test.dart -d windows` with the stand-in.
-- [ ] W-7 The app killed: `tool/killed_download_test.sh` is a bash script; run it in Git Bash, or its two phases by hand (`--dart-define=KILLED_PHASE=start`, then `continue`, on the same isolated app data).
+- [x] W-1 `fvm flutter test` green. *(2026-12-09: all 1584 pass after the Windows fix `d6c78e0`, docs/DESKTOP.md §8.12. 2026-12-12: all 1718 on `cb8e1b1`, all 1735 with the fixes)* *(2026-12-13, with patch AL: all 1883)*
+- [x] W-2 `integration_test/downloads_test.dart -d windows`, 4 ranges and 1. *(2026-12-12: passed in both, before and after the fixes)*
+- [x] W-3 `integration_test/downloads_recovery_test.dart -d windows`, 4 and 1. *(2026-12-12: passed in both)*
+- [x] W-4 `integration_test/downloads_ranges_test.dart -d windows` with the stand-in: all three cases. *(2026-12-12: the 3× rule not met, the line's share that evening; accepted by the owner. Everything else passed, twice)*
+  - ❌ 2026-12-12, 21:22 (`cb8e1b1`): the stand-in's two cases pass. Live, Friends S1E1 1080p: 4.1 → 11.9 MB/s (2.9×, under the 3× rule), 5.0 → 17.9 (3.6×), 5.3 → 16.4 (3.1×). Every file verified.
+  - ❌ 2026-12-12, 21:39 (with the fixes): the stand-in's two cases pass. Live, no pair counts, one connection ran above the usual rate in all three: 7.5 → 18.7 MB/s, 12.7 → 19.7, 10.4 → 22.8. Plain `curl` in 4 ranges got 25.9 MB/s just before and 24.6 just after. Every file verified.
+  - The line here is 30 MB/s, shared with the house's other machines, and 15 to 29 MB/s is usual (the owner, 2026-12-12): a pair whose one connection gets over 10 MB/s can't reach 3×, and a change in speed alone isn't a fault.
+- [x] W-5 `integration_test/downloads_cdn_test.dart -d windows` with the stand-in and proxy. *(2026-12-12: all 10 cases, in 4 ranges and on one connection; the 503 file moved from cndw2 to cndw1; the silent connection continued after 63 and 66 s; 41 pauses as the last range ends, none left a whole file Paused)* *(2026-12-13, with patch AL: all 12 in both. Test 10 missed once on one connection while another build loaded the PC: none of its pauses fell on one side of the end; alone it passed, 40 paused and 1 finished)*
+- [x] W-6 `integration_test/downloads_verify_test.dart -d windows` with the stand-in. *(2026-12-12, 4 ranges: all 5 cases; the check reads about 280 MB/s: 3.9 s for 1.08 GB)*
+- [x] W-7 The app killed: `tool/killed_download_test.sh` in Git Bash, 4 ranges and 1. *(2026-12-12, after making it run on Windows: it was Linux only. Killed with 15.5 of 33.6 MB saved in 4 ranges, 15.7 MB asked for after; on one connection 15.3 saved, 18.1 asked for; both verified; the same again with the fixes)* *(2026-12-13, with patch AL: `4`, `4 resumed` and `1` pass)*
 
 **By hand, on a release build** (`fvm flutter build windows --release`):
-- [ ] W-8 C-1 start and queue.
-- [ ] W-9 C-2 speed, three pairs:
+- [x] W-8 C-1 start and queue. *(2026-12-12: one short episode, then five queued: one at a time, each next by itself, all verified)*
+- [x] W-9 C-2 speed, three pairs: *(2026-12-12, accepted by the owner)*
 
   | Pair | One connection | 4 ranges | × |
   |---|---|---|---|
-  | 1 | | | |
-  | 2 | | | |
-  | 3 | | | |
+  | 1 | 4.5 MB/s (159 s) | 9.5 MB/s (75 s) | 2.1 |
+  | 2 | 7.5 MB/s (95 s) | 13.0 MB/s (54 s) | 1.7 |
+  | 3 | 5.0 MB/s (143 s) | 14.2 MB/s (50 s) | 2.9 |
 
-- [ ] W-10 C-3 pause and resume.
-- [ ] W-11 C-4 the network (Wi-Fi off / cable out). Since 2026-12-10 Windows watches the network through `GetBestInterface` (DOWNLOADS.md §13.23, fault 3), untested on Windows: the row must say "Waiting for connection" a few seconds after the network goes, and continue by itself when it's back. Also the flaky network (off 8 s in every 30 s, for 10 minutes).
+  2026-12-12, 22:25 to 22:38: 4 ranges faster in every pair, all six verified (the check 1.4 s). Under the 3× of §0.2 in pairs 1 and 3, on the shared line (W-4's note).
+
+- [x] W-10 C-3 pause and resume. *(2026-12-12: a pause of 67 s, five quick ones, and the app closed while paused: each resume from the same byte the pause logged; the PC was let sleep after a minute paused)*
+- [x] W-11 C-4 the network (Wi-Fi off / cable out). The row must say "Waiting for connection" a few seconds after the network goes, and continue by itself when it's back. Also the flaky network (off 8 s in every 30 s, for 10 minutes).
+  - 2026-12-12, the cable pulled by hand, a 2.4 GB film: ❌ first, the app never noticed (93 s to "Waiting for connection", §13.54). ✅ with that fixed: the row says it 1 to 4 s after the cable is out, in all four cuts, and continued within 4 s of it being back after 2 and after 24 minutes, from its bytes; verified. ❌ after 30 to 40 s out, twice: "running" with no bytes, once for 105 s (§13.55); fixed (patch AK), on the stand-in under 1 s. To do: the flaky network, which repeats that short cut on the real one.
+  - 2026-12-13, the flaky network: ✅ 20 cuts of 8 s in 10 minutes (`tool/flaky_network.ps1`), with **Film** (2.4 GB) and then **Big** (15.6 GB) downloading, so every cut hit one. Each cut noticed within 2 s, and continued by itself from its bytes; no failure, no start over, both verified. With two in the queue they take turns: the one cut off goes behind the one that waits.
 - [ ] W-12 C-6 killed in Task Manager, and a restart of Windows mid-download.
-- [ ] W-13 C-7: **Big**'s check time: ______.
-- [ ] W-14 C-8 delete and cleanup, including a video that's open in another player while it's deleted (Windows refuses: the app must not crash, and the janitor removes it later).
-- [ ] W-15 C-9 the files: in Videos (Local AppData for app data), offline play, VLC with subtitles, "File removed".
+  - 2026-12-12, the kill: ❌ first, 285 of 710 MB downloaded again after a pause, a resume and a kill (§13.53). ✅ with patch AJ: killed with 162 MB saved, continued from them, verified, nothing left behind. To do: the restart of Windows.
+- [x] W-13 C-7: **Big**'s check time: 36.3 s (15 parts of 1 GiB, 429 MB/s). *(2026-12-12)*
+- [x] W-14 C-8 delete and cleanup, including a video that's open in another player while it's deleted (Windows refuses: the download must stay in the list with the message "Not deleted: the video is open in another program…", and the delete must work once it's closed, DOWNLOADS.md §13.52; a player that lets Windows delete an open file, as mpv may, just loses it).
+  - 2026-12-12: ✅ a running, a paused and a finished download, no file left. A video held open by another program stays with the message, alone and in "Delete all" (the others go), and is deleted once it's released. VLC lets Windows delete the file it plays, so there the delete just works. Range files beside the video were hidden from their first moment to their last. To do: a failed download.
+  - 2026-12-13: ✅ a failed download (stopped at 1.6 of 1.8 GB): its row, its four partial files, its subtitles and its folder went.
+- [x] W-15 C-9 the files: in Videos (Local AppData for app data), offline play, VLC with subtitles, "File removed".
+  - 2026-12-12: ✅ names and places, VLC with its subtitles, playing and seeking from the disk in the app, "File removed" and Download again; played before the app noticed, a removed file streams instead. With the cable out, **Big** (4K) plays and seeks. To do: two downloads of the same name.
+  - 2026-12-13: ✅ two downloads of the same name (Elio, 2025, is in the catalogue twice: 1299281 and 1299344): `Elio 240p.mp4` and `Elio 240p (2).mp4`. The first one deleted took its subtitles with it; the second stayed, with the folder.
 - [ ] W-16 C-10 storage full (a small USB stick or VHD as the download folder). Since 2026-12-10 Windows reads free space through `GetDiskFreeSpaceExW` (DOWNLOADS.md §13.23, fault 2), untested on Windows: "Storage full: N more needed", and Downloads shows "… free".
-- [ ] W-17 C-11 the screens in English and Arabic.
-- [ ] W-18 C-12 the long run (sleep turned off, or what happens when Windows sleeps: it must continue from its bytes after).
+  - 2026-12-13, a slow 7.5 GB stick as the download folder. ✅ a film too big to start: "Storage full: 8.2 GB more needed" (15 GB, 500 MB of it the reserve), nothing written; Retry on the full disk says it too. ❌ **the disk filled during a download of 1.8 GB**, twice:
+    - Full during the join (1 MB left): no "Not enough space". The engine tried again, its whole ranges got a 416, and the download **started over from 0**, all 1.8 GB lost.
+    - Full as the ranges were copied into place (300 MB left): the same 416, shown as "The download stopped", the engine's message an HTML page.
+    - Why: `retryCantChange` (the engine's `exceptions.dart`) knows HTTP answers only, so a full disk is tried again, and a range that has all its bytes asks for none. Not Windows' own: Linux runs the same code.
+  - ❌ **The slow copy taken for a dead connection:** while the ranges were copied to the stick no bytes came, so the quiet check (§13.23, fault 4) paused and resumed it after 100 s. The ranges were then copied again, and copies of the same range under two names were seen at once.
+  - ❌ Small: "… free" under Downloads keeps the old drive's number after the download folder changes, until a download does; and while a film is checked, "Downloads use …" counts only the part checked so far (3.9 GB at 11% of a 14 GB film, with 2.2 GB of others).
+  - Seen too: the partial files stay in the folder the app started with (here on `C:`), so Retry's "398 MB more needed" was short: the whole film still had to go to the stick.
+  - 2026-12-13, **fixed** (patch AL, DOWNLOADS.md §13.56): ✅ `downloads_full_disk_test -d windows` on a virtual drive of 400 MB, 4 ranges and 1: full as the bytes come, as parts come from another drive, and at the join. "Not enough space" within 2 s each time (4.3 s for the copy on one connection), a Retry on the full disk loses nothing, and one with room asks only for what's missing: 20 of 32 MB, 0 and 0; all verified. Both small ones ("… free", "Downloads use …") and the partial files' folder are fixed, with unit tests. To do: once by hand on a release build, then tick.
+- [x] W-17 C-11 the screens in English and Arabic.
+  - 2026-12-12: ✅ in both languages: Downloading, Paused, Downloaded, File removed, the cancel and delete questions, "Not deleted…", Waiting for connection; in English also Waiting and Details. To do: Waiting in Arabic, Checking, and the rows that stopped with a reason.
+  - 2026-12-13: ✅ in both languages: Waiting, Checking, "Not available for download right now" and "The download stopped", from real downloads; no connection, link expired, server error, interrupted, not enough space, couldn't save, and damaged, from rows written into the library by hand (how they look, not what brings them about).
+- [x] W-18 C-12 the long run (sleep turned off, or what happens when Windows sleeps: it must continue from its bytes after).
+  - 2026-12-12: ✅ **Big** in 13 min 0 s (19.9 MB/s), no pause, failure or start over; the app stayed at 183 to 204 MB of memory. Windows said the system was required (and the screen not) all through, and no longer a minute after the end. The PC's own sleep is at 45 min, so it was never due: a sleep in the middle of a download is still to be seen, with W-12's restart.
 - [ ] W-20 **The power cut** mid-download (not a restart: the plug, or a forced power-off) and on again: the finished file verifies (DOWNLOADS.md §13.39).
 - [ ] W-19 **Sign-off** (the owner).
 

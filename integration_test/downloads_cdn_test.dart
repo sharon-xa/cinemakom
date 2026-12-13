@@ -18,6 +18,9 @@
 //     ranges (§13.33): it still continues to the end.
 //  10. A Pause as the last range ends (§13.32), swept in 15 ms steps: the
 //     file finishes, or is Paused and continues, never Paused when whole.
+//  11. Every connection goes silent (the cable out), then a Pause and a
+//     Resume soon after (§13.55): it continues at once, from its bytes.
+//  12. The same while the ranges wait for an answer that doesn't come.
 //
 // Start the tools, then the test, away from the real app's data
 // (flutter test -d linux uses the app's own folders):
@@ -522,5 +525,90 @@ void main() {
       expect(finished, greaterThan(0));
       expect(log(), isNot(contains('no paused from the engine')));
     }, timeout: const Timeout(Duration(minutes: 10)));
+
+    test('11. every connection goes silent, then Pause and Resume: it '
+        'continues at once, from its bytes', () async {
+      for (final wait in [0, 200, 3000]) {
+        await _get('$standIn/_reset');
+        for (var i = 0; i < downloadRanges; i++) {
+          await _get('$standIn/_silent?after=$cutAt');
+        }
+        final id = '${standInPrefix}cable$wait';
+        await repo.download(
+          item(id, 'Standin cable $wait'),
+          source: VideoSource(url: standInUrl(id), resolution: '240p'),
+        );
+        await Future<void>.delayed(const Duration(seconds: 4));
+        final before = await gets();
+        final silent = [
+          for (final e in before)
+            if (e['silentAfter'] != null) e,
+        ];
+        expect(silent, hasLength(downloadRanges), reason: '$before');
+        await repo.pause(id);
+        expect((await store.get(id))!.status, DownloadStatus.paused);
+        await Future<void>.delayed(Duration(milliseconds: wait));
+        await repo.resume(id);
+        final (d, took) = await settled(id, limit: const Duration(minutes: 3));
+        debugPrint('[cdn] 11 resumed after $wait ms: ${took.inSeconds} s');
+        expect(d.status, DownloadStatus.complete, reason: d.problemDetail);
+        expect(await _md5(await fileOf(d)), meta['md5']);
+        final all = await gets();
+        expect(took, lessThan(const Duration(seconds: 15)), reason: '$all');
+        for (final e in silent) {
+          continued(all, all.firstWhere((a) => '$a' == '$e'), cutAt);
+        }
+      }
+      expect(log(), isNot(contains('no paused from the engine')));
+    }, timeout: const Timeout(Duration(minutes: 10)));
+
+    test('12. Pause and Resume while the ranges wait for an answer that '
+        "doesn't come: it continues at once, from its bytes", () async {
+      final id = '${standInPrefix}mute';
+      Future<void> mute() async {
+        for (var i = 0; i < downloadRanges; i++) {
+          await _get('$standIn/_mute');
+        }
+      }
+
+      Future<void> pauseAndResume() async {
+        await repo.pause(id);
+        expect((await store.get(id))!.status, DownloadStatus.paused);
+        await repo.resume(id);
+      }
+
+      // Before the first byte.
+      await mute();
+      await repo.download(
+        item(id, 'Standin mute'),
+        source: VideoSource(url: standInUrl(id), resolution: '240p'),
+      );
+      await Future<void>.delayed(const Duration(seconds: 2));
+      for (var i = 0; i < downloadRanges; i++) {
+        await _get('$standIn/_silent?after=$cutAt');
+      }
+      await pauseAndResume();
+      // With bytes, the next answers silent, then none at all.
+      await Future<void>.delayed(const Duration(seconds: 4));
+      await mute();
+      await pauseAndResume();
+      await Future<void>.delayed(const Duration(seconds: 2));
+      await pauseAndResume();
+      final (d, took) = await settled(id, limit: const Duration(minutes: 3));
+      final all = await gets();
+      debugPrint('[cdn] 12 resumed: ${took.inSeconds} s');
+      expect(d.status, DownloadStatus.complete, reason: d.problemDetail);
+      expect(await _md5(await fileOf(d)), meta['md5']);
+      expect(took, lessThan(const Duration(seconds: 15)), reason: '$all');
+      expect(
+        all.where((e) => e['muted'] == true),
+        hasLength(2 * downloadRanges),
+      );
+      final silent = all.where((e) => e['silentAfter'] != null).toList();
+      expect(silent, hasLength(downloadRanges));
+      for (final e in silent) {
+        continued(all, e, cutAt);
+      }
+    }, timeout: const Timeout(Duration(minutes: 5)));
   });
 }

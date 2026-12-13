@@ -15,6 +15,7 @@ import 'package:cinemakom/data/repositories/download_store.dart';
 import 'package:cinemakom/data/repositories/library_repository.dart';
 import 'package:cinemakom/features/details/details_screen.dart';
 import 'package:cinemakom/features/downloads/background_hint.dart';
+import 'package:cinemakom/features/downloads/download_flow.dart';
 import 'package:cinemakom/features/downloads/downloads_screen.dart';
 import 'package:cinemakom/features/player/player_screen.dart';
 import 'package:flutter/rendering.dart';
@@ -823,6 +824,48 @@ void main() {
       expect(find.text('Downloads use 27 GB · 120 GB free'), findsOneWidget);
     },
   );
+
+  test('joining the ranges needs room for one more range', () {
+    const gb = 1024 * 1024 * 1024;
+    expect(downloadFits(16 * gb, 18 * gb), isTrue);
+    expect(downloadFits(16 * gb, 18 * gb, joinBytes: 4 * gb), isFalse);
+    expect(downloadFits(16 * gb, 21 * gb, joinBytes: 4 * gb), isTrue);
+  });
+
+  test('a film being checked counts whole, whatever the check has read', () {
+    const gb = 1024 * 1024 * 1024;
+    final film = _row(
+      '3119279',
+      bytes: 14 * gb,
+    ).copyWith(status: DownloadStatus.checking);
+    expect(
+      downloadUsedBytes(
+        [film],
+        {'3119279': const DownloadProgress(fraction: 0.1)},
+        tempBytes: 2 * gb,
+      ),
+      16 * gb,
+    );
+  });
+
+  testWidgets('the free space is read again when the download folder changes', (
+    tester,
+  ) async {
+    await pumpApp(tester, downloads: MemoryDownloadStore());
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(CinemakomApp)),
+    );
+    var reads = 0;
+    final free = container.listen(downloadStorageInfoProvider, (_, next) {
+      if (next.hasValue && !next.isLoading) reads++;
+    });
+    await tester.pumpAndSettle();
+    final before = reads;
+    await container.read(settingsProvider.notifier).setDownloadFolder('D:/x');
+    await tester.pumpAndSettle();
+    expect(reads, greaterThan(before));
+    free.close();
+  });
 
   testWidgets(
     'missing finished file shows File removed with Download again and Remove',

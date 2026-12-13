@@ -478,7 +478,8 @@ class DownloadsRepository {
   Stream<String> get notificationTaps => _downloader.notificationTaps;
 
   /// A new number each time a deleted download's files are gone. Its row goes
-  /// first, and free space read then still counts the file.
+  /// before the last of them (a partial file, the subtitles), and free space
+  /// read then still counts those.
   Stream<int> watchFilesDeleted() => _filesDeleted.stream;
 
   /// An event each time a download cut off while the app was behind had to
@@ -730,6 +731,9 @@ class DownloadsRepository {
   // ---------------------------------------------------------------------------
   // Start & reconcile
 
+  /// The download folder the engine's partial files go with (desktop).
+  String? _partialRoot;
+
   /// Starts the engine and catches up with what happened while the app was
   /// closed. Called once, at startup.
   Future<void> start(DownloadNotices notices) async {
@@ -744,6 +748,7 @@ class DownloadsRepository {
       final root = await _root();
       final partial = await platformPartialDir(root);
       await _downloader.start(partialDir: partial);
+      _partialRoot = root.directory;
       await _downloader.setNotices(notices);
       await _keepHidden();
       // Migrate Phase 6 downloads from app-private Downloads into public
@@ -1573,6 +1578,11 @@ class DownloadsRepository {
     }
 
     final root = await _root();
+    if (isDesktop && root.directory != _partialRoot) {
+      final partial = await platformPartialDir(root);
+      if (partial != null) await _downloader.usePartialDir(partial);
+      _partialRoot = root.directory;
+    }
     final folder = p.join(
       root.directory,
       titleFolderName(item, fallback: item.seriesId),
@@ -2418,15 +2428,36 @@ class DownloadsRepository {
   }
 
   /// Stops a download that isn't finished and removes it.
-  Future<void> cancel(String videoId) => delete(videoId);
+  Future<bool> cancel(String videoId) => delete(videoId);
 
   /// Removes a download, finished or not: its video, its partial file, its
   /// subtitles and its row.
-  Future<void> delete(String videoId) => _serial(() => _delete(videoId));
+  ///
+  /// False when another program has the video open, which keeps Windows from
+  /// deleting it: the download then stays as it was. Before, its row went
+  /// and the file stayed on the disk for good, since the cleanup never
+  /// touches a video no row claims (docs/DOWNLOADS.md §13.52).
+  Future<bool> delete(String videoId) => _serial(() => _delete(videoId));
 
-  Future<void> _delete(String videoId) async {
+  Future<bool> _delete(String videoId) async {
     final d = await _store.get(videoId);
-    if (d == null) return;
+    if (d == null) return true;
+    final video = await _downloader.pathOf(_spot(d));
+    // One the engine still works on has no video yet
+    final mayHaveVideo = switch (d.status) {
+      DownloadStatus.complete ||
+      DownloadStatus.checking ||
+      DownloadStatus.failed => true,
+      _ => false,
+    };
+    if (mayHaveVideo) {
+      await _stopCheck(videoId); // our own hold on it
+      if (!await _deleteVideo(video)) {
+        _log('$videoId not deleted: another program has its video open');
+        if (d.status == DownloadStatus.checking) await _complete(d);
+        return false;
+      }
+    }
     _forget(videoId);
     _clearMissing(videoId);
     if (d.status.isActive) {
@@ -2441,7 +2472,6 @@ class DownloadsRepository {
     _setProgress(videoId, null);
     await _store.remove(videoId);
     _log('${d.videoId} ${d.status.name} -> deleted');
-    final video = await _downloader.pathOf(_spot(d));
     final dir = p.dirname(video);
     for (final path in [
       video,
@@ -2473,23 +2503,49 @@ class DownloadsRepository {
     }
     await _sweep();
     if (!_disposed) _filesDeleted.add(++_filesDeletedCount);
+    return true;
   }
 
-  /// Removes every downloaded episode of [titleId] (or the movie).
-  Future<void> deleteTitle(String titleId) => _serial(() async {
-    for (final d in await _store.all()) {
-      if (d.titleId == titleId) await _delete(d.videoId);
-    }
-  });
-
-  /// Removes these downloads and their files (a season's episodes).
-  Future<void> deleteEach(Iterable<String> videoIds) {
-    final ids = videoIds.toList();
-    return _serial(() async {
-      for (final id in ids) {
-        await _delete(id);
+  /// Deletes the file at [path]. False only when another program has it
+  /// open (Windows' sharing and lock violations) and still does after 2 s:
+  /// a virus scanner or a thumbnail lets go sooner, a player doesn't.
+  static Future<bool> _deleteVideo(String path) async {
+    for (var tries = 1; ; tries++) {
+      try {
+        await File(path).delete();
+        return true;
+      } on FileSystemException catch (e) {
+        final busy =
+            Platform.isWindows && const {32, 33}.contains(e.osError?.errorCode);
+        if (!busy) return true; // Already gone.
+        if (tries == 8) return false;
       }
-    });
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+  }
+
+  /// Removes every downloaded episode of [titleId] (or the movie). Returns
+  /// how many stayed, their videos open in another program ([delete]).
+  Future<int> deleteTitle(String titleId) => _serial(
+    () async => _deleteAll([
+      for (final d in await _store.all())
+        if (d.titleId == titleId) d.videoId,
+    ]),
+  );
+
+  /// Removes these downloads and their files (a season's episodes). Returns
+  /// how many stayed, as [deleteTitle].
+  Future<int> deleteEach(Iterable<String> videoIds) {
+    final ids = videoIds.toList();
+    return _serial(() => _deleteAll(ids));
+  }
+
+  Future<int> _deleteAll(List<String> videoIds) async {
+    var stayed = 0;
+    for (final id in videoIds) {
+      if (!await _delete(id)) stayed++;
+    }
+    return stayed;
   }
 
   // ---------------------------------------------------------------------------

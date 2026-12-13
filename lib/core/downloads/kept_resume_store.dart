@@ -55,11 +55,27 @@ class KeptResumeStore {
         await file.parent.create(recursive: true);
         final tmp = File('${file.path}.tmp');
         await tmp.writeAsString(snapshot, flush: true);
-        await tmp.rename(file.path);
+        await _replace(tmp, file.path);
       } on Object {
         // Best effort: the next change writes again.
       }
     });
+  }
+
+  /// Renames [tmp] over [path]. Windows refuses while another program (a
+  /// virus scanner, the search indexer) has either open, usually for some
+  /// milliseconds: without another try the entry was lost, and the Retry it
+  /// was kept for started over (docs/DOWNLOADS.md §13.50).
+  static Future<void> _replace(File tmp, String path) async {
+    for (var tries = 1; ; tries++) {
+      try {
+        await tmp.rename(path);
+        return;
+      } on FileSystemException {
+        if (!Platform.isWindows || tries == 20) rethrow;
+      }
+      await Future<void>.delayed(Duration(milliseconds: 25 * tries));
+    }
   }
 
   /// Keeps [resume] (the engine's resume data as JSON) for [taskId], when

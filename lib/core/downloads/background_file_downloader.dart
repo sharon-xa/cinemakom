@@ -106,6 +106,9 @@ class BackgroundFileDownloader implements Downloader {
   bool _started = false;
   String? _partialDir;
 
+  /// Where this session's earlier partial files are ([usePartialDir]).
+  final _oldPartialDirs = <String>{};
+
   /// Fail a download when less than this would be left free (MB).
   static const spaceReserveMb = downloadSpaceReserveMb;
 
@@ -159,6 +162,15 @@ class BackgroundFileDownloader implements Downloader {
     await _fd.start();
   }
 
+  @override
+  Future<void> usePartialDir(String dir) async {
+    if (!isDesktop || dir == _partialDir) return;
+    if (_partialDir case final old?) _oldPartialDirs.add(old);
+    _oldPartialDirs.remove(dir);
+    _partialDir = dir;
+    await _fd.configure(desktopConfig: [(Config.tempFilePath, dir)]);
+  }
+
   /// The engine's status as the app's. The exception's type isn't always
   /// right: on desktop a refused or dropped connection arrives as a
   /// `TaskFileSystemException` ("ClientException with SocketException"),
@@ -179,7 +191,7 @@ class BackgroundFileDownloader implements Downloader {
     final description = exception?.description.toLowerCase() ?? '';
     final isSpace =
         exception is TaskFileSystemException &&
-        _spaceErrors.any(description.contains);
+        (diskIsFull(exception) || _spaceErrors.any(description.contains));
     // The OS or the engine stopped the task ("Task timed out", Android's
     // work limit). A connection that went silent is a network error, on
     // desktop ("Connection timed out", the 60 s read timeout) as on Android
@@ -232,9 +244,9 @@ class BackgroundFileDownloader implements Downloader {
     'noroutetohostexception',
   ];
 
-  /// A full disk, by platform: the engine's own check (Android), ENOSPC
-  /// (Android, Linux), Windows' error 112. Not just "space": a folder may
-  /// be called that.
+  /// A full disk in words: the engine's own check and ENOSPC on Android.
+  /// Desktop goes by the error's number ([diskIsFull]). Not just "space": a
+  /// folder may be called that.
   static const _spaceErrors = [
     'insufficient space',
     'no space left',
@@ -838,6 +850,7 @@ class BackgroundFileDownloader implements Downloader {
   Future<List<String>> tempDirs() async {
     final dirs = <String>{};
     if (_partialDir != null) dirs.add(_partialDir!);
+    dirs.addAll(_oldPartialDirs);
     if (isMobile) {
       try {
         dirs.add((await getApplicationSupportDirectory()).path);

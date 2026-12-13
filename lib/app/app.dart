@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/network/reachability_providers.dart';
+import '../core/platform/keep_awake.dart';
 import '../core/platform/orientation.dart';
 import '../core/storage/preferences.dart';
 import '../data/models/download.dart';
@@ -174,7 +175,22 @@ class _DownloadsState extends ConsumerState<_Downloads>
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    // Windows only (docs/DOWNLOADS.md decision 20).
+    if (ref.watch(downloadsKeepAwakeProvider) case final awake?) {
+      ref.listen(
+        downloadsProvider.select(
+          (rows) => (rows.value ?? const []).any(
+            (d) =>
+                d.status == DownloadStatus.running ||
+                d.status == DownloadStatus.checking,
+          ),
+        ),
+        (_, active) => awake.downloading(active),
+      );
+    }
+    return widget.child;
+  }
 }
 
 /// Applies the Settings screen-rotation choice on start and when it changes

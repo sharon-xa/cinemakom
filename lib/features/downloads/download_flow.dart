@@ -5,6 +5,7 @@ import '../../app/l10n/app_localizations.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/network/reachability_providers.dart';
 import '../../core/downloads/downloader.dart';
+import '../../core/platform/platform_info.dart';
 import '../../core/platform/storage_space.dart';
 import '../../core/storage/preferences.dart';
 import '../../data/models/download.dart';
@@ -202,24 +203,31 @@ final downloadStorageInfoProvider =
     FutureProvider.autoDispose<({int? freeBytes, int tempBytes})>((ref) async {
       ref.watch(downloadsProvider);
       ref.watch(downloadFilesDeletedProvider);
+      // Another folder can be on another drive
+      ref.watch(settingsProvider.select((s) => s.downloadFolder));
       final free = await ref.read(downloadFreeSpaceProvider)();
       final temp = await ref.read(downloadsRepositoryProvider).tempBytes();
       return (freeBytes: free, tempBytes: temp);
     });
 
 /// Bytes required to finish a download of [bytes] (accounting for already
-/// saved [downloadedBytes], the engine reserve, and an optional copy at finish
-/// — Rule 10, docs/DOWNLOADS.md §5.1).
+/// saved [downloadedBytes], the engine reserve, and the [joinBytes] needed
+/// at the end — Rule 10, docs/DOWNLOADS.md §5.1).
 int downloadRequiredBytes(
   int bytes, {
   int downloadedBytes = 0,
-  bool needsCopy = false,
+  int joinBytes = 0,
 }) {
   final remaining = (bytes - downloadedBytes).clamp(0, bytes);
-  return remaining +
-      downloadSpaceReserveMb * 1024 * 1024 +
-      (needsCopy ? bytes : 0);
+  return remaining + downloadSpaceReserveMb * 1024 * 1024 + joinBytes;
 }
+
+/// What finishing a download of [bytes] takes beyond its size on desktop:
+/// the join holds one range twice (docs/DOWNLOADS.md §13.56). Elsewhere the
+/// ranges write into one file.
+int downloadJoinBytes(WidgetRef ref, int? bytes) => isDesktop
+    ? (bytes ?? 0) ~/ ref.read(settingsProvider).downloadConnections.count
+    : 0;
 
 /// How many additional bytes are needed when a download does not fit in [free],
 /// or `0` when it fits (or when size / free space is unknown).
@@ -227,31 +235,31 @@ int downloadSpaceDeficit(
   int? bytes,
   int? free, {
   int downloadedBytes = 0,
-  bool needsCopy = false,
+  int joinBytes = 0,
 }) {
   if (bytes == null || free == null) return 0;
   final needed = downloadRequiredBytes(
     bytes,
     downloadedBytes: downloadedBytes,
-    needsCopy: needsCopy,
+    joinBytes: joinBytes,
   );
   return needed > free ? needed - free : 0;
 }
 
 /// Whether a download of [bytes] fits in [free] and still leaves the
-/// engine's reserve (plus a copy if [needsCopy]). Unknown sizes and unknown
+/// engine's reserve (plus [joinBytes]). Unknown sizes and unknown
 /// free space count as fitting: the engine still stops at its reserve.
 bool downloadFits(
   int? bytes,
   int? free, {
   int downloadedBytes = 0,
-  bool needsCopy = false,
+  int joinBytes = 0,
 }) =>
     downloadSpaceDeficit(
       bytes,
       free,
       downloadedBytes: downloadedBytes,
-      needsCopy: needsCopy,
+      joinBytes: joinBytes,
     ) ==
     0;
 
@@ -350,6 +358,9 @@ int downloadUsedBytes(
   for (final d in all) {
     if (d.status == DownloadStatus.complete) {
       if (!missing.contains(d.videoId)) finished += d.totalBytes ?? 0;
+    } else if (d.status == DownloadStatus.checking) {
+      // Whole already: its progress is the check's
+      finished += d.totalBytes ?? d.downloadedBytes;
     } else {
       saved += downloadDoneBytes(d, progress[d.videoId]);
     }
@@ -369,6 +380,7 @@ Future<int> downloadSpaceShortfall(
   return downloadSpaceDeficit(
     bytes ?? d.totalBytes,
     free,
+    joinBytes: downloadJoinBytes(ref, bytes ?? d.totalBytes),
     downloadedBytes: bytes == null && d.status != DownloadStatus.complete
         ? d.downloadedBytes
         : 0,

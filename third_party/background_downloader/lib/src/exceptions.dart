@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 const _exceptions = {
   'TaskException': TaskException.new,
@@ -110,9 +111,22 @@ final class TaskHttpException(super.description, final int httpResponseCode)
 /// once, so the app can act on it: a fresh URL, another node, or starting
 /// over (docs/DOWNLOADS.md §13, F1). Retrying them only waited (up to 17
 /// minutes with 10 retries) for the same answer.
+///
+/// A full disk too (patch AL, docs/DOWNLOADS.md §13.56): only the user can
+/// make room.
 bool retryCantChange(TaskException? exception) {
+  if (diskIsFull(exception)) return true;
   if (exception is! TaskHttpException) return false;
   final code = exception.httpResponseCode;
   return (code >= 400 && code < 500 && code != 408 && code != 429) ||
       code == 503;
 }
+
+/// Cinemakom (patch AL): whether [exception] is a write refused by a full
+/// disk: by the error's number, as Windows says it in its own language
+/// (ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL; elsewhere ENOSPC).
+bool diskIsFull(TaskException? exception) =>
+    exception is TaskFileSystemException &&
+    !exception.description.contains('SocketException') &&
+    RegExp(Platform.isWindows ? r'errno = (39|112)\b' : r'errno = 28\b')
+        .hasMatch(exception.description);

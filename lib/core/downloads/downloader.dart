@@ -226,6 +226,11 @@ abstract interface class Downloader {
   /// reserve.
   Future<void> start({String? partialDir, int maxRunning = 2});
 
+  /// New downloads keep their partial files in [dir] from now on (desktop:
+  /// the download folder was changed), on the drive they finish on, so
+  /// finishing stays a rename (docs/DOWNLOADS.md §13.56).
+  Future<void> usePartialDir(String dir);
+
   Future<void> setNotices(DownloadNotices notices);
 
   /// Asks for the notification permission where one is needed.

@@ -778,6 +778,11 @@
   "@downloadDeleteFile": {
     "description": "Under downloadDeleteConfirm: the user's file goes too, not only the entry in the app"
   },
+  "downloadDeleteBusy": "{count, plural, =1{Not deleted: the video is open in another program. Close it there, then delete it again.} other{{count} videos not deleted: they're open in another program. Close them there, then delete them again.}}",
+  "@downloadDeleteBusy": {
+    "description": "Windows: a delete failed because another program (a video player) has the file open; the download stays in the list",
+    "placeholders": {"count": {"type": "int"}}
+  },
   "deleteAction": "Delete",
   "@deleteAction": {
     "description": "The button that deletes, under a question that says what"

@@ -373,4 +373,31 @@ after its check (H). Everything else is upstream's:
      (`InPlaceOutputStream.mark`, at most once in 3 s a range), so a power
      cut can't leave a marker past bytes that were never saved. JVM tests in
      `InPlaceOutputStreamTest`.
+  AH. (Windows, 2026-12-12, docs/DOWNLOADS.md §13.49) A finished range's file
+     is hidden in Explorer: `setHiddenOnWindows` (`desktop/hidden_file.dart`,
+     `package:ffi`) hides the partial file just before it is copied beside
+     the destination (the copy keeps the attribute), and `stitchChunks` shows
+     the joined file before it gets its name. Tests in `hidden_file_test`.
+  AI. (Windows, 2026-12-12, docs/DOWNLOADS.md §13.50) The join waits for a
+     file another program has open (`whileBusy`, `desktop/busy_file.dart`):
+     before, a refused rename or delete failed the join, which deletes every
+     range. A range that stays open is removed later, and a joined file that
+     stays open is copied into place. Tests in `join_busy_test`.
+  AJ. (desktop, 2026-12-12, docs/DOWNLOADS.md §13.53) A resumed download in
+     ranges stores its chunk list again (`doParallelDownloadTask`, the resume
+     branch), as a first start does (patch F), so an app killed after a
+     resume continues from its bytes.
+  AK. (desktop, 2026-12-12, docs/DOWNLOADS.md §13.55) A download ends as soon
+     as it's told to pause or cancel (`untilStopped`, `answerOrStop` in
+     `desktop/isolate.dart`), not at its next bytes: on a dead connection none
+     came, and it lived on for 60 s beside the resumed one. A range never runs
+     twice at once (`_runs`, `_untilEnded`), and a pause that reaches a range
+     still starting is kept (`_pauseOnStart`). `downloads_cdn_test` 11 and 12.
+  AL. (desktop, 2026-12-13, docs/DOWNLOADS.md §13.56) A full disk loses
+     nothing: a finished file is renamed into place, copied only between two
+     drives (`moveIntoPlace`, `desktop/move_file.dart`); a full disk ends the
+     retries (`diskIsFull` in `exceptions.dart`); a failed download's resume
+     data goes by its file's length (`_resumableBytes`); a join that fails
+     deletes no range and goes on where it stopped (`_joined`,
+     `_recheckRanges`). `join_busy_test`, `downloads_full_disk_test`.
   Marked `Cinemakom`.

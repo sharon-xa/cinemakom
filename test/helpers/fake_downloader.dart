@@ -80,6 +80,11 @@ class FakeDownloader implements Downloader {
   Future<void> start({String? partialDir, int maxRunning = 2}) async =>
       started = true;
 
+  final partialDirs = <String>[];
+
+  @override
+  Future<void> usePartialDir(String dir) async => partialDirs.add(dir);
+
   @override
   Future<void> setNotices(DownloadNotices notices) async =>
       this.notices = notices;

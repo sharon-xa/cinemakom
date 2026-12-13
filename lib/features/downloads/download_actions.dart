@@ -34,6 +34,13 @@ void _say(BuildContext context, String message) {
     ..showSnackBar(SnackBar(content: Text(message)));
 }
 
+/// Says why [stayed] downloads are still there after a delete: Windows
+/// doesn't delete a video that another program has open.
+void _sayStayed(BuildContext context, int stayed) {
+  if (stayed == 0 || !context.mounted) return;
+  _say(context, AppLocalizations.of(context).downloadDeleteBusy(stayed));
+}
+
 /// Asks for a quality (with file sizes, the Settings quality preselected)
 /// and downloads [item], or its [episode]. Returns when it is queued.
 Future<void> startDownload(
@@ -75,7 +82,11 @@ Future<void> startDownload(
   if (picked == null || !context.mounted) return;
   final free = await ref.read(downloadFreeSpaceProvider)();
   if (!context.mounted) return;
-  final deficit = downloadSpaceDeficit(picked.bytes, free);
+  final deficit = downloadSpaceDeficit(
+    picked.bytes,
+    free,
+    joinBytes: downloadJoinBytes(ref, picked.bytes),
+  );
   if (deficit > 0) {
     _say(context, l10n.downloadSpaceNeeded(formatBytes(l10n, deficit)));
     return;
@@ -132,6 +143,7 @@ Future<void> startSeasonDownload(
   final deficit = downloadSpaceDeficit(
     picked.bytes == null ? null : picked.bytes! * count,
     free,
+    joinBytes: downloadJoinBytes(ref, picked.bytes),
   );
   if (deficit > 0) {
     _say(context, l10n.downloadSpaceNeeded(formatBytes(l10n, deficit)));
@@ -318,7 +330,8 @@ Future<void> _runDownloadAction(
       openTitle(context, d.item);
     case _Action.cancel:
     case _Action.remove:
-      await repo.delete(d.videoId);
+      final deleted = await repo.delete(d.videoId);
+      if (!deleted && context.mounted) _sayStayed(context, 1);
     case _Action.delete:
       final sure = await showConfirm(
         context,
@@ -328,7 +341,10 @@ Future<void> _runDownloadAction(
         action: l10n.deleteAction,
         keep: l10n.keepIt,
       );
-      if (sure) await repo.delete(d.videoId);
+      if (!sure) return;
+      // Also when its row went away meanwhile: the user said yes
+      final deleted = await repo.delete(d.videoId);
+      if (!deleted && context.mounted) _sayStayed(context, 1);
   }
 }
 
@@ -729,6 +745,7 @@ Future<void> confirmCancel(
   Download d,
 ) async {
   final l10n = AppLocalizations.of(context);
+  final repo = ref.read(downloadsRepositoryProvider);
   final sure = await showConfirm(
     context,
     title: l10n.downloadCancelQuestion,
@@ -738,11 +755,12 @@ Future<void> confirmCancel(
     keep: l10n.keepDownloading,
   );
   if (!sure) return;
-  await ref.read(downloadsRepositoryProvider).cancel(d.videoId);
+  final deleted = await repo.cancel(d.videoId);
+  if (!deleted && context.mounted) _sayStayed(context, 1);
 }
 
 /// Asks, then deletes every downloaded episode of [titleId]. True when
-/// deleted.
+/// none is left.
 Future<bool> confirmDeleteTitle(
   BuildContext context,
   WidgetRef ref,
@@ -758,8 +776,11 @@ Future<bool> confirmDeleteTitle(
     keep: l10n.keepIt,
   );
   if (!sure) return false;
-  await ref.read(downloadsRepositoryProvider).deleteTitle(titleId);
-  return true;
+  final stayed = await ref
+      .read(downloadsRepositoryProvider)
+      .deleteTitle(titleId);
+  if (context.mounted) _sayStayed(context, stayed);
+  return stayed == 0;
 }
 
 /// Asks, then deletes [episodes], one season's finished downloads.
@@ -779,9 +800,10 @@ Future<void> confirmDeleteSeason(
     keep: l10n.keepIt,
   );
   if (!sure) return;
-  await ref.read(downloadsRepositoryProvider).deleteEach([
+  final stayed = await ref.read(downloadsRepositoryProvider).deleteEach([
     for (final d in episodes) d.videoId,
   ]);
+  if (context.mounted) _sayStayed(context, stayed);
 }
 
 /// What can be done with a downloaded series' row or poster, all its

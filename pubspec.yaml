@@ -88,6 +88,8 @@ dev_dependencies:
   # The engine's isolates report to it in debug builds (downloads_ranges_test).
   logging: ^1.3.0
   fake_async: ^1.3.3
+  # Isolated app folders on Windows (downloads_killed_test).
+  path_provider_platform_interface: ^2.1.2
   integration_test:
     sdk: flutter
   video_player_platform_interface: ^6.9.0

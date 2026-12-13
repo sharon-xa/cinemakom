@@ -46,6 +46,13 @@ final class DesktopDownloader._internal() extends BaseDownloader {
   final _resume = <Task>{};
   final _isolateSendPorts =
       <Task, SendPort?>{}; // isolate SendPort for running task
+
+  /// Cinemakom (patch AK, docs/DOWNLOADS.md §13.55): the runs not ended yet,
+  /// by taskId, so a chunk never runs twice at once
+  final _runs = <String, Future<void>>{};
+
+  /// Chunks told to pause before their isolate could hear it (patch AK)
+  final _pauseOnStart = <String>{};
   static final Map<String, http.Client> _clientsCache = {};
   static final Map<String, http.Client> _rawClientsCache = {};
   static http.Client? _defaultClient;
@@ -111,7 +118,8 @@ final class DesktopDownloader._internal() extends BaseDownloader {
       final task = _getNextTask();
       if (task != null) {
         _running.add(task);
-        _executeTask(task)
+        late final Future<void> run;
+        run = _executeTask(task)
             .catchError((Object e, StackTrace stackTrace) {
               // an unexpected error must not leave the task without a final
               // status, or keep occupying its slot in the run queue
@@ -129,13 +137,27 @@ final class DesktopDownloader._internal() extends BaseDownloader {
               );
             })
             .whenComplete(() {
+              if (identical(_runs[task.taskId], run)) {
+                _runs.remove(task.taskId);
+                _pauseOnStart.remove(task.taskId);
+              }
               _remove(task);
               _advanceQueue();
             });
+        _runs[task.taskId] = run;
       } else {
         return; // if no suitable task, done
       }
     }
+  }
+
+  /// Waits for the run of [taskId] told to stop earlier, if it's still ending
+  /// (patch AK): its bytes are saved only then.
+  Future<void> _untilEnded(String taskId) async {
+    await _runs[taskId]?.timeout(
+      const Duration(seconds: 10),
+      onTimeout: () => _log.warning('TaskId $taskId is still ending'),
+    );
   }
 
   /// Tasks running that count against [maxConcurrent]: not chunks.
@@ -258,9 +280,13 @@ final class DesktopDownloader._internal() extends BaseDownloader {
         _mtlsConfigs,
         tempFilePath,
       ));
-      if (_isolateSendPorts.keys.contains(task)) {
+      if (_isolateSendPorts.containsKey(task) &&
+          _isolateSendPorts[task] == null) {
         // if already registered with null value, cancel immediately
         sendPort.send('cancel');
+      }
+      if (_pauseOnStart.remove(task.taskId)) {
+        sendPort.send('pause'); // Cinemakom (patch AK)
       }
       // store the isolate's sendPort so we can send it messages for
       // cancellation, and for managing parallel downloads
@@ -354,6 +380,9 @@ final class DesktopDownloader._internal() extends BaseDownloader {
             // one the app resumed with (it may be on another node, after a
             // 503), keeping its own Range.
             final childTask = chunk.task.copyWith(url: task.url);
+            // Cinemakom (patch AK): after its last run, which saves its bytes
+            // as it ends
+            await _untilEnded(childTask.taskId);
             final resumed =
                 (await getResumeData(childTask.taskId) != null &&
                     await FileDownloader().resume(childTask)) ||
@@ -365,6 +394,8 @@ final class DesktopDownloader._internal() extends BaseDownloader {
           // from [ParallelDownloadTask]: a chunk's retry (Cinemakom, §13.12),
           // from its resume data when it has some
           case ('retryChild', final DownloadTask childTask):
+            // Cinemakom (patch AK): running again already
+            if (_runs.containsKey(childTask.taskId)) continue;
             final retried =
                 (await getResumeData(childTask.taskId) != null &&
                     await FileDownloader().resume(childTask)) ||
@@ -523,6 +554,13 @@ final class DesktopDownloader._internal() extends BaseDownloader {
     final sendPort = _isolateSendPorts[task];
     if (sendPort != null) {
       sendPort.send('pause');
+      return true;
+    }
+    // Cinemakom (patch AK): a chunk whose isolate is still starting pauses
+    // once it has; before, it ran on without its parent
+    if (task.group == BaseDownloader.chunkGroup &&
+        _runs.containsKey(task.taskId)) {
+      _pauseOnStart.add(task.taskId);
       return true;
     }
     return false;
@@ -1104,6 +1142,8 @@ final class DesktopDownloader._internal() extends BaseDownloader {
     _queue.clear();
     _running.clear();
     _isolateSendPorts.clear();
+    _runs.clear();
+    _pauseOnStart.clear();
   }
 
   /// Remove all references to [task]

@@ -3,6 +3,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -84,8 +85,8 @@ class PlatformConnectivityMonitor implements ConnectivityMonitor {
   }
 
   /// Desktop has no network callback, so it asks the system every
-  /// [pollEvery] whether there is a way out: a default route (Linux) or a
-  /// route to a public address (Windows). Wi-Fi off or the cable out takes
+  /// [pollEvery] whether there is a way out: a default route, on
+  /// Windows through an interface that is up. Wi-Fi off or the cable out takes
   /// it away. Without this, nothing on desktop noticed a lost network: the
   /// row kept its last speed and the ranges' own retries (2 s to 512 s
   /// apart) left a download idle for minutes after the network came back
@@ -175,25 +176,101 @@ String? defaultRoute(String ipv4, String ipv6) {
   return null;
 }
 
-typedef _GetBestInterfaceC = Uint32 Function(
-  Uint32 dest,
-  Pointer<Uint32> index,
-);
-typedef _GetBestInterfaceDart = int Function(int dest, Pointer<Uint32> index);
-
-/// Windows: the interface the routing table sends a public address to
-/// (8.8.8.8, looked up locally; nothing is sent), `GetBestInterface`; `null`
-/// without one.
+/// Windows: the interface the way out leads through, `null` when no default
+/// route has an interface that is up.
+///
+/// The route alone says nothing: with the cable out Windows may keep it, on
+/// an interface that is down, and `GetBestInterface` still succeeds (found on
+/// the owner's PC, docs/DOWNLOADS.md §13.54). It only says which one
+/// Windows uses when several are up (cable and Wi-Fi, a VPN), so going from
+/// one to another shows. Reads local tables; nothing is sent.
 String? _windowsRoute() {
-  final getBest = DynamicLibrary.open('iphlpapi.dll')
-      .lookupFunction<_GetBestInterfaceC, _GetBestInterfaceDart>(
-        'GetBestInterface',
-      );
+  final up = windowsDefaultRoutes().where(windowsInterfaceIsUp).toList()
+    ..sort();
+  if (up.isEmpty) return null;
+  final best = _windowsBestInterface();
+  return '${best != null && windowsInterfaceIsUp(best) ? best : up.first}';
+}
+
+final _iphlpapi = DynamicLibrary.open('iphlpapi.dll');
+
+final _getIpForwardTable2 = _iphlpapi
+    .lookupFunction<
+      Uint32 Function(Uint16 family, Pointer<Pointer<Uint8>> table),
+      int Function(int family, Pointer<Pointer<Uint8>> table)
+    >('GetIpForwardTable2');
+final _freeMibTable = _iphlpapi
+    .lookupFunction<
+      Void Function(Pointer<Uint8> table),
+      void Function(Pointer<Uint8> table)
+    >('FreeMibTable');
+final _getIfEntry2 = _iphlpapi
+    .lookupFunction<
+      Uint32 Function(Pointer<Uint8> row),
+      int Function(Pointer<Uint8> row)
+    >('GetIfEntry2');
+
+final _getBestInterface = _iphlpapi
+    .lookupFunction<
+      Uint32 Function(Uint32 dest, Pointer<Uint32> index),
+      int Function(int dest, Pointer<Uint32> index)
+    >('GetBestInterface');
+
+/// The interface the routing table sends a public address to (8.8.8.8, looked
+/// up locally), up or not; `null` without one.
+int? _windowsBestInterface() {
   final index = calloc<Uint32>();
   try {
-    return getBest(0x08080808, index) == 0 ? '${index.value}' : null;
+    return _getBestInterface(0x08080808, index) == 0 ? index.value : null;
   } finally {
     calloc.free(index);
+  }
+}
+
+/// The interfaces (by index) of Windows' default routes, IPv4 and IPv6.
+///
+/// `MIB_IPFORWARD_TABLE2` is a count, then (from byte 8) rows of 104 bytes:
+/// the interface's index at 8, the destination's prefix length at 40.
+@visibleForTesting
+Set<int> windowsDefaultRoutes() {
+  const firstRow = 8, rowSize = 104, indexAt = 8, prefixLengthAt = 40;
+  final out = calloc<Pointer<Uint8>>();
+  try {
+    final error = _getIpForwardTable2(0, out); // 0: both families
+    if (error != 0) throw OSError('GetIpForwardTable2', error);
+    final table = out.value;
+    try {
+      return {
+        for (var i = 0; i < table.cast<Uint32>().value; i++)
+          if (table + firstRow + i * rowSize case final row
+              when (row + prefixLengthAt).value == 0)
+            (row + indexAt).cast<Uint32>().value,
+      };
+    } finally {
+      _freeMibTable(table);
+    }
+  } finally {
+    calloc.free(out);
+  }
+}
+
+/// Whether the Windows interface with this [index] is up, and isn't the
+/// loopback.
+///
+/// `MIB_IF_ROW2` (1352 bytes) is asked for by its index at 8, and answers its
+/// type at 1128 and its `OperStatus` at 1156.
+@visibleForTesting
+bool windowsInterfaceIsUp(int index) {
+  const size = 1352, indexAt = 8, typeAt = 1128, operStatusAt = 1156;
+  const loopback = 24, up = 1;
+  final row = calloc<Uint8>(size);
+  try {
+    (row + indexAt).cast<Uint32>().value = index;
+    if (_getIfEntry2(row) != 0) return false; // gone since the routes were read
+    return (row + typeAt).cast<Uint32>().value != loopback &&
+        (row + operStatusAt).cast<Uint32>().value == up;
+  } finally {
+    calloc.free(row);
   }
 }
 

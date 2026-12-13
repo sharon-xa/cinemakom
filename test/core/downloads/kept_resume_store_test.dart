@@ -128,6 +128,20 @@ void main() {
       expect(await s.usable('m6'), isNull);
     });
 
+    test('another program has the store open for a moment (Windows refuses '
+        'the rename): still written', () async {
+      final c1 = partial('busy', 100);
+      final a = store();
+      await a.keep('b1', {'data': 1}, tempPath: c1.path, startByte: 100);
+      await a.flush();
+      final open = File(storePath).openSync();
+      await a.keep('b2', {'data': 2}, tempPath: c1.path, startByte: 100);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      open.closeSync();
+      await a.flush();
+      expect(await store().usable('b2'), {'data': 2});
+    });
+
     test('a corrupt store file is an empty store', () async {
       File(storePath).writeAsStringSync('{not json');
       expect(await store().usable('x'), isNull);
