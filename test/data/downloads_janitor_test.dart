@@ -695,6 +695,50 @@ void main() {
     expect(stray.existsSync(), isFalse);
   });
 
+  // docs/DOWNLOADS.md §13.57: the ranges report their saved bytes one by one
+  // as they end, and the sweep runs at the first one's failure.
+  test('a download in ranges that stopped just now keeps the ranges the '
+      "engine hasn't reported yet", () async {
+    for (final status in [DownloadStatus.failed, DownloadStatus.paused]) {
+      final chunks = [
+        for (var i = 0; i < 4; i++)
+          _write(
+            p.join(tempDir.path, '${DownloadsJanitor.tempFilePrefix}r$i'),
+            100,
+            modified: now.subtract(const Duration(seconds: 1)),
+          ),
+      ];
+      Future<void> sweep(DateTime stopped) =>
+          DownloadsJanitor(clock: () => now).sweep(
+            rows: [
+              _row(
+                'r',
+                dir: dlRoot.path,
+                fileName: 'r.mp4',
+                status: status,
+              ).copyWith(updatedAt: stopped),
+            ],
+            tempDirs: [tempDir.path],
+            downloadRoots: [dlRoot.path],
+            pathOf: (d) async => p.join(d.directory, d.fileName),
+            canResume: (_) async => true,
+            protectedTemp: {
+              'r': [chunks.first.path],
+            },
+            tempFilesPerDownload: 4,
+          );
+      await sweep(now);
+      expect(chunks.every((c) => c.existsSync()), isTrue, reason: '$status');
+
+      // Long stopped: what it can't continue from goes
+      await sweep(now.subtract(const Duration(minutes: 5)));
+      expect(
+        [for (final c in chunks) c.existsSync()],
+        [true, false, false, false],
+      );
+    }
+  });
+
   test('finished chunks beside a file stay while their download can '
       'continue, and go when nothing owns them', () async {
     final dir = p.join(dlRoot.path, 'Show');

@@ -844,3 +844,9 @@ Now (desktop):
 Also fixed: "… free" is read again when the download folder changes, and "Downloads use …" counts a film being checked whole, not only as far as the check has read.
 
 `downloads_full_disk_test` fills a small spare drive as the bytes come, as parts come from another drive, and as the ranges are joined. Each stops as `noSpace` within seconds, twice, and finishes after the disk has room, with no byte that was saved fetched again.
+
+### 13.57 The cleanup took the ranges of a download that had just stopped *(2026-12-14)*
+
+`downloads_full_disk_test` (§13.56), run on Linux for the first time, fetched 6 MB again that had been saved. When one range fails, the engine tells the others to stop, and each reports its saved bytes as it ends. The cleanup runs at the failure: with one range's resume data in, it took the download's other partial files for strays (§5.7) and deleted them. In a long film that could be several ranges of it. It was there since §13.12; a stop at the first refused write (§13.56) made it show.
+
+Now a download that stopped in the last 2 minutes and can continue keeps its recent partial files, as a running one does. One that can't continue still gives its space back at once. Tests in `downloads_janitor_test`; `downloads_full_disk_test` on a 300 MB tmpfs, in 4 ranges (3 of 3) and in 1.

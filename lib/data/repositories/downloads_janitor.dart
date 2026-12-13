@@ -498,26 +498,30 @@ class DownloadsJanitor {
     // running one keeps its slots even with some protected: a chunk only
     // gets resume data once it pauses or fails.
     var slots = 0;
+    // Only a running or queued download writes to a temp file, or one that
+    // stopped just now and can go on: its ranges end one by one, and the
+    // engine reports each one's bytes as it ends (docs/DOWNLOADS.md §13.57).
+    var anyLive = false;
+    final now = _clock();
     for (final d in rows) {
       switch (d.status) {
         case DownloadStatus.running || DownloadStatus.queued:
           slots += perDownload;
+          anyLive = true;
         case DownloadStatus.paused || DownloadStatus.failed:
-          if (protectedTemp.containsKey(d.videoId)) continue;
+          final named = protectedTemp.containsKey(d.videoId);
           // Never asked of queued tasks: background_downloader's
           // `taskCanResume` blocks until a task starts.
-          if (await canResume(d.videoId)) slots += perDownload;
+          if (!named && !await canResume(d.videoId)) continue;
+          if (!named) slots += perDownload;
+          if (now.difference(d.updatedAt ?? d.addedAt) <= activeTempWindow) {
+            anyLive = true;
+          }
         // A checked or finished file is the destination, not a temp file.
         case DownloadStatus.checking || DownloadStatus.complete:
           break;
       }
     }
-    // Only a running or queued download writes to a temp file.
-    final anyLive = rows.any(
-      (d) =>
-          d.status == DownloadStatus.running ||
-          d.status == DownloadStatus.queued,
-    );
 
     final entries = <({File file, DateTime modified, int size})>[];
     for (final dirPath in tempDirs.toSet()) {
@@ -548,9 +552,9 @@ class DownloadsJanitor {
 
     // Newest first: the engine writes to the live ones. Which file is whose
     // isn't known (§5.7), so the newest [slots] stay, and so does any file
-    // written in the last [activeTempWindow] while a download runs or waits.
+    // written in the last [activeTempWindow] while one runs, waits or just
+    // stopped.
     entries.sort((a, b) => b.modified.compareTo(a.modified));
-    final now = _clock();
     final keep = <String>{};
     for (var i = 0; i < entries.length; i++) {
       final e = entries[i];
