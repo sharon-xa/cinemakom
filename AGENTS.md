@@ -1,11 +1,11 @@
 # AGENTS.md
 
-Guidance for AK coding agents (Claude Code, Codex, etc.) working in this repository.
+Guidance for AI coding agents (Claude Code, Codex, etc.) working in this repository.
 
 ## What this is
 **Cinemakom** is a cross-platform streaming frontend written in **Flutter** for **Android (phones, tablets and Android TV), Linux and Windows**. It is a client for the Cinemana API (`https://cinemana.shabakaty.com/api/android/`). We build **only the frontend**. There is no backend in this repo. On Linux only **Wayland** is supported (owner's decision, 2026-12-06): X11 sessions and `GDK_BACKEND=x11` aren't checked or fixed. Apple platforms (iOS, iPadOS, macOS, tvOS) are **not supported** (owner's decision, 2026-11-22): there is no `ios/` or `macos/` folder, and nothing Apple-specific should be added.
 
-The original Kotlin/Jetpack Compose Android app is at `../cinematy`. It is low-quality AK-generated code: use it only for hints about which endpoints exist, and verify every behavior against the live API (see "Reference app" below).
+The original Kotlin/Jetpack Compose Android app is at `../cinematy`. It is low-quality AI-generated code: use it only for hints about which endpoints exist, and verify every behavior against the live API (see "Reference app" below).
 
 ## Read first
 - `docs/API.md`: every endpoint, the required headers, parameters and JSON quirks. **This is the source of truth for the API.**
