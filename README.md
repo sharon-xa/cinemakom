@@ -41,7 +41,7 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/desktop-home.webp" alt="Home on the desktop, with the navigation rail"></td>
+    <td width="50%"><img src="docs/screenshots/desktop-home.webp" alt="Home on the desktop, with the top bar"></td>
     <td width="50%"><img src="docs/screenshots/desktop-player.webp" alt="The desktop player, paused, with Arabic subtitles and subtitle, quality and speed chips"></td>
   </tr>
   <tr>
