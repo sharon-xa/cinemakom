@@ -359,6 +359,8 @@ The rule was never to fork it; where the engine itself loses bytes (§5.5 point 
 - Range files deleted by hand during a pause: the engine restarts those ranges itself, and the bar goes back with no "Started over".
 - `downloads_repository_test` "progress, then complete: playable …" failed once on a busy machine (2026-12-12), then passed 4 of 4: probably too short a wait. Look at it if it fails again. "the free space is read again once a deleted file is gone" did the same on 2026-12-13 (once, on a busy machine, then passed every time).
 
+- **Updating from v2.0.0 to 3.0.0 on Android** (2026-12-14, the phone, the public APK, Friends S1E6 1080p): a paused download continued from its 162.7 MB; one that was running at the update started over by itself, and v2's partial file was cleaned up. v2 saved no ETag, so both finished as "unverifiable"; compared by hand, both were the server's file.
+
 **For the owner's review:**
 - A season's waiting rows show in a jumbled order (newest added first, within milliseconds), while the queue runs them in order.
 - A download that finishes with no Flutter side running is checked at the next start, so until then its notification just goes away.
