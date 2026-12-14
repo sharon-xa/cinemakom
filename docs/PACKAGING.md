@@ -278,10 +278,11 @@ There is one Linux package (the owner's decision), so there's one thing to keep 
     - It doesn't stop someone who can push to the repository or run its
       workflows: they can build a release of their own.
     - `install.sh` doesn't check it: that needs `gh`, signed in.
-    - The files go to a draft, published once all are there, so the
-      repository's **Settings → Releases → Enable release immutability** can
-      be turned on: a published release's files and tag can then never
-      change. A deleted release's tag can't be used again.
+    - The files go to a draft, published once all are there, because
+      **release immutability is on** (the repository's Settings → Releases,
+      2026-12-14): a published release's files and tag can never change,
+      prereleases included. A deleted release's tag can't be used again. A
+      mistake needs the next version, so a release is tried as `-rc.1` first.
     - *Left:* the attest, draft and publish steps have never run (they run
       only for a tag). v3.0.0 and older have no attestation.
   - **Going back to an older version** (2026-12-14): the script installs it,
@@ -290,7 +291,7 @@ There is one Linux package (the owner's decision), so there's one thing to keep 
     updating again failed on "duplicate column" and the library didn't open.
     The migration now skips columns that exist (`database.dart`). **v3.0.0
     was published without that fix**: 3.0.0 → 2.0.0 → 3.0.0 still breaks, and
-    a later version repairs it.
+    3.0.1 repairs it.
 - **Or let an AppImage manager update it** (decision 2026-11-25): the
   AppImage carries update information,
   `gh-releases-zsync|sharon-xa|cinemakom|latest|cinemakom-*-linux-x64.AppImage.zsync`,

@@ -113,6 +113,11 @@ class WindowsApp:
         if uninstaller.exists():
             subprocess.run([str(uninstaller), "/VERYSILENT", "/NORESTART",
                             "/SUPPRESSMSGBOXES"], check=False, timeout=300)
+            # It removes its own folder a moment later; a next run needs it gone
+            for _ in range(30):
+                if not self.programs.exists():
+                    break
+                time.sleep(1)
         # All made by this test: none of it was there when it started
         for made in (self.data, self.roaming, self.videos):
             shutil.rmtree(made, ignore_errors=True)

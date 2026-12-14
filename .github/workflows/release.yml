@@ -227,19 +227,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "ISCC failed with exit code $LASTEXITCODE"
           }
-      - name: Update test, from the last release people have
-        # Before the smoke test: it wants a PC without Cinemakom
-        shell: pwsh
-        run: >-
-          python tool/update_test.py --from v2.0.0
-          --to "dist/cinemakom-$($env:TAG_NAME)-windows-x64-setup.exe"
-          --expect "${{ steps.ver.outputs.name }}" --shots update-test
+      - name: Update test, from the releases people have
+        # Before the smoke test: it wants a PC without Cinemakom. Bash stops
+        # at the first that fails, PowerShell wouldn't.
+        shell: bash
+        run: |
+          for from in v3.0.0 v2.0.0; do
+            python tool/update_test.py --from "$from" \
+              --to "dist/cinemakom-$TAG_NAME-windows-x64-setup.exe" \
+              --expect "${{ steps.ver.outputs.name }}" --shots "update-test/$from"
+          done
       - uses: actions/upload-artifact@v4
         # Its screenshots and logs; not release-*, so never published
         if: always()
         with:
           name: windows-update-test
-          path: update-test/*
+          path: update-test
           if-no-files-found: ignore
       - name: Smoke test installer
         shell: pwsh
