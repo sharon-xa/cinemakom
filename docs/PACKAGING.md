@@ -261,6 +261,12 @@ There is one Linux package (the owner's decision), so there's one thing to keep 
     - The menu entry works when the home folder's name has spaces or other
       special characters.
     - Updating while Cinemakom is open says to reopen it.
+  - **Its look** (2026-12-14): a small marquee in the app's amber, a ✓ for
+    each step done, one progress bar that carries on after a dropped
+    connection, and errors that say what to do next. Only on a terminal:
+    plain lines in a pipe or a file, or with `NO_COLOR`, and ASCII symbols on
+    the text console. The bar runs in the background, the download doesn't,
+    so Ctrl+C stops it cleanly.
   - **Proof of where a release was built** (2026-12-14): `SHA256SUMS.txt`
     comes from the same release, so it catches a damaged download, not a
     swapped file.
