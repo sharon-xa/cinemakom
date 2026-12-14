@@ -298,6 +298,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write       # attest: proves to Sigstore it's this workflow
+      attestations: write   # attest: saves it in the repository
     steps:
       - uses: actions/checkout@v4
       - name: Release notes
@@ -318,13 +320,29 @@ jobs:
       - name: Generate checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v2
+      - name: Attest where the files were built
+        # A signed, public record that this workflow built exactly these
+        # files, with no key of ours to keep (docs/PACKAGING.md §3).
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/*
+      - name: Upload to a draft
+        uses: softprops/action-gh-release@v2
         with:
           files: dist/*
+          # Published below, once every file is there: the only order GitHub's
+          # immutable releases allow, prereleases included.
+          draft: true
+          fail_on_unmatched_files: true
           generate_release_notes: true
           # Put before GitHub's generated list
           body_path: ${{ runner.temp }}/notes.md
           prerelease: ${{ contains(github.ref_name, '-') }}
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ !contains(github.ref_name, '-') }}
+        run: gh release edit "$TAG_NAME" --draft=false --latest="$LATEST"
       - name: Update the website
         # The site shows the latest release's install steps, so it rebuilds
         # now rather than at its own check, up to 6 hours later. Same hook

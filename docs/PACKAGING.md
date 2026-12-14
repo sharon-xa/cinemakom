@@ -259,10 +259,25 @@ There is one Linux package (the owner's decision), so there's one thing to keep 
     - Installing leaves a `~/.local/bin/cinemakom` that isn't ours, and says
       how to start the app instead.
     - The menu entry works when the home folder's name has spaces or other
-      special characters (not `%`: GLib doesn't start such a path).
+      special characters.
     - Updating while Cinemakom is open says to reopen it.
-    - *Left:* releases aren't signed. `SHA256SUMS.txt` comes from the same
-      release, so it catches a damaged download, not a taken-over account.
+  - **Proof of where a release was built** (2026-12-14): `SHA256SUMS.txt`
+    comes from the same release, so it catches a damaged download, not a
+    swapped file.
+    - The release workflow attests every file (`actions/attest`): a signed,
+      public record that this repository's workflow built it. To check one:
+      `gh attestation verify <file> --repo sharon-xa/cinemakom`.
+    - **No key of our own:** `install.sh` is in the release too, so whoever
+      swaps the AppImage can swap the script that would check it.
+    - It doesn't stop someone who can push to the repository or run its
+      workflows: they can build a release of their own.
+    - `install.sh` doesn't check it: that needs `gh`, signed in.
+    - The files go to a draft, published once all are there, so the
+      repository's **Settings → Releases → Enable release immutability** can
+      be turned on: a published release's files and tag can then never
+      change. A deleted release's tag can't be used again.
+    - *Left:* the attest, draft and publish steps have never run (they run
+      only for a tag). v3.0.0 and older have no attestation.
   - **Going back to an older version** (2026-12-14): the script installs it,
     then warns and names the library's folder to copy first. The old app
     marks the database with its own schema but leaves the newer columns, so
