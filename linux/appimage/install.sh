@@ -128,9 +128,11 @@ app_version() {
 }
 
 # $1 as the program of a menu entry's Exec= line: quoted when it has a space
-# or a special character, as the Desktop Entry spec says.
+# or a special character, as the Desktop Entry spec says. With a % it starts
+# through env: GLib looks for the program before it turns %% back into %.
 desktop_exec() {
-  local path="$1" char
+  local path="$1" char env=""
+  [[ "$path" != *%* ]] || env="env "
   if [[ ! "$path" =~ ^[A-Za-z0-9/._+-]+$ ]]; then
     path="${path//\\/\\\\\\\\}"
     for char in '"' '`' '$'; do
@@ -138,7 +140,7 @@ desktop_exec() {
     done
     path="\"${path//%/%%}\""
   fi
-  printf '%s' "$path"
+  printf '%s' "$env$path"
 }
 
 # Whether the installed Cinemakom is open.
