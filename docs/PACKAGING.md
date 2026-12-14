@@ -250,6 +250,26 @@ There is one Linux package (the owner's decision), so there's one thing to keep 
     don't check.
   - `--version`, `--file` and `--uninstall` are the other options.
     Uninstalling keeps the library and downloads, and says where they are.
+    It also clears a damaged or half-removed install (2026-12-14), and
+    leaves a `cinemakom` command or menu entry that isn't ours.
+  - **Also since 2026-12-14:**
+    - A dropped or stalled download continues from its bytes (5 tries).
+    - It refuses `sudo` (it would install for root), except to uninstall,
+      and refuses musl systems such as Alpine before downloading.
+    - Installing leaves a `~/.local/bin/cinemakom` that isn't ours, and says
+      how to start the app instead.
+    - The menu entry works when the home folder's name has spaces or other
+      special characters (not `%`: GLib doesn't start such a path).
+    - Updating while Cinemakom is open says to reopen it.
+    - *Left:* releases aren't signed. `SHA256SUMS.txt` comes from the same
+      release, so it catches a damaged download, not a taken-over account.
+  - **Going back to an older version** (2026-12-14): the script installs it,
+    then warns and names the library's folder to copy first. The old app
+    marks the database with its own schema but leaves the newer columns, so
+    updating again failed on "duplicate column" and the library didn't open.
+    The migration now skips columns that exist (`database.dart`). **v3.0.0
+    was published without that fix**: 3.0.0 → 2.0.0 → 3.0.0 still breaks, and
+    a later version repairs it.
 - **Or let an AppImage manager update it** (decision 2026-11-25): the
   AppImage carries update information,
   `gh-releases-zsync|sharon-xa|cinemakom|latest|cinemakom-*-linux-x64.AppImage.zsync`,
