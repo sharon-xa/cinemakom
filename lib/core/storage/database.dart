@@ -172,6 +172,18 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 6;
 
+  /// Adds [column] to the downloads table, unless it's there already. An
+  /// older version of the app opens a newer database and marks it with its
+  /// own version, but the newer columns stay. Without this check the next
+  /// update would add them twice, fail, and never open the library.
+  Future<void> _addToDownloads(Migrator m, GeneratedColumn column) async {
+    final there = await customSelect(
+      "SELECT 1 FROM pragma_table_info('downloads') WHERE name = ?",
+      variables: [Variable.withString(column.name)],
+    ).get();
+    if (there.isEmpty) await m.addColumn(downloads, column);
+  }
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
@@ -182,17 +194,17 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 3) await m.createTable(downloads);
       if (from < 4 && from >= 3) {
-        await m.addColumn(downloads, downloads.downloadedBytes);
-        await m.addColumn(downloads, downloads.pausedByUser);
-        await m.addColumn(downloads, downloads.startedOver);
-        await m.addColumn(downloads, downloads.problemDetail);
-        await m.addColumn(downloads, downloads.updatedAt);
-        await m.addColumn(downloads, downloads.contentUri);
+        await _addToDownloads(m, downloads.downloadedBytes);
+        await _addToDownloads(m, downloads.pausedByUser);
+        await _addToDownloads(m, downloads.startedOver);
+        await _addToDownloads(m, downloads.problemDetail);
+        await _addToDownloads(m, downloads.updatedAt);
+        await _addToDownloads(m, downloads.contentUri);
       }
-      if (from < 5 && from >= 3) await m.addColumn(downloads, downloads.etag);
+      if (from < 5 && from >= 3) await _addToDownloads(m, downloads.etag);
       if (from < 6 && from >= 3) {
-        await m.addColumn(downloads, downloads.md5Checksum);
-        await m.addColumn(downloads, downloads.checked);
+        await _addToDownloads(m, downloads.md5Checksum);
+        await _addToDownloads(m, downloads.checked);
       }
     },
   );

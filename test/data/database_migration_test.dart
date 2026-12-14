@@ -310,6 +310,39 @@ void main() {
     );
   });
 
+  // install.sh --version, or an older installer: the old app marks the newer
+  // database with its own version and leaves the newer columns in place.
+  for (final older in [1, 2, 3, 4, 5]) {
+    test('back to schema $older and updated again: the library opens, '
+        'with its rows', () async {
+      final dir = Directory.systemTemp.createTempSync('db');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File(p.join(dir.path, 'cinemakom.sqlite'));
+      final first = AppDatabase(NativeDatabase(file));
+      await DriftLibraryRepository(first).addFavorite(const MediaItem(id: 'f'));
+      await first.customStatement(
+        'INSERT INTO downloads (video_id, title_id, quality, base_directory, '
+        'directory, file_name, downloaded_bytes, status, added_at, etag, '
+        "checked) VALUES ('m2', 'm2', '1080p', 'root', '/x', 'm2.mp4', 1234, "
+        "'complete', $_t, '\"abc\"', 'verified')",
+      );
+      await first.customStatement('PRAGMA user_version = $older');
+      await first.close();
+
+      final again = AppDatabase(NativeDatabase(file));
+      addTearDown(again.close);
+      expect(await _shape(again), fresh);
+      final v = await again.customSelect('PRAGMA user_version').getSingle();
+      expect(v.read<int>('user_version'), 6);
+      expect(await DriftLibraryRepository(again).titleIds(), {'f'});
+      final m2 = (await DriftDownloadStore(again).get('m2'))!;
+      expect(
+        (m2.downloadedBytes, m2.etag, m2.checked),
+        (1234, '"abc"', DownloadCheck.verified),
+      );
+    });
+  }
+
   test('an upgrade runs once: reopening the upgraded file changes nothing', () async {
     // A real file, as on a device, so the second open sees the first.
     final dir = Directory.systemTemp.createTempSync('db');
