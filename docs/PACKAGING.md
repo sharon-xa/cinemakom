@@ -283,8 +283,9 @@ There is one Linux package (the owner's decision), so there's one thing to keep 
       2026-12-14): a published release's files and tag can never change,
       prereleases included. A deleted release's tag can't be used again. A
       mistake needs the next version, so a release is tried as `-rc.1` first.
-    - *Left:* the attest, draft and publish steps have never run (they run
-      only for a tag). v3.0.0 and older have no attestation.
+    - Checked on v3.0.1-rc.1 (2026-12-14): all 11 files attested, the release
+      locked (`gh release verify <tag>`), and the website and the install
+      command stayed on v3.0.0. v3.0.0 and older have no attestation.
   - **Going back to an older version** (2026-12-14): the script installs it,
     then warns and names the library's folder to copy first. The old app
     marks the database with its own schema but leaves the newer columns, so
