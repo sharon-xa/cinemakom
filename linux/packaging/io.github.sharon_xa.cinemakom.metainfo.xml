@@ -83,6 +83,17 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="3.0.0" date="2026-12-14">
+      <description>
+        <p>Faster downloads that don't lose what they saved, an app that still works without Cinemana, and a new look on the desktop. It needs a Linux system from 2024 or later, with Wayland.</p>
+        <ul>
+          <li>Downloads use several connections, continue where they stopped and are checked when they finish.</li>
+          <li>When Cinemana can't be reached, the app says why and puts your downloads first.</li>
+          <li>A top bar with search, smoother scrolling, right-click menus and keyboard control.</li>
+          <li>Smoother 4K playback.</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.0.0" date="2026-11-25">
       <description>
         <p>Cinemakom for Linux is now an AppImage, with an install script.</p>

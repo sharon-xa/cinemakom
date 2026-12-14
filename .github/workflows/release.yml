@@ -42,6 +42,15 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: The version and its notes are ready
+        # A tag's only: found here, not after the builds
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          name="${TAG_NAME#v}"; name="${name%%-*}"
+          grep -q "^version: $name+" pubspec.yaml ||
+            { echo "::error::pubspec.yaml's version isn't $name"; exit 1; }
+          test -s "docs/releases/v$name.md" ||
+            { echo "::error::docs/releases/v$name.md is missing"; exit 1; }
 
   android:
     name: Build Android (APKs)
@@ -276,6 +285,17 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+      - name: Release notes
+        # The website first: it picks the right file for a device. Then what's
+        # new, written by hand for this version: most work isn't in a pull
+        # request, so GitHub's generated list alone would miss it.
+        run: |
+          {
+            echo "**Download:** pick your device at https://cinemakom.sharon-xa.com/en/ (بالعربية: https://cinemakom.sharon-xa.com/). On a TV, type \`cinemakom.sharon-xa.com/tv\`."
+            echo
+            cat "docs/releases/${TAG_NAME%%-*}.md"
+          } > "$RUNNER_TEMP/notes.md"
       - uses: actions/download-artifact@v4
         with:
           pattern: release-*
@@ -288,10 +308,8 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
-          # Put before GitHub's generated notes: most people want the website,
-          # which picks the right file for their device.
-          body: |
-            **Download:** pick your device at https://cinemakom.sharon-xa.com/en/ (بالعربية: https://cinemakom.sharon-xa.com/). On a TV, type `cinemakom.sharon-xa.com/tv`.
+          # Put before GitHub's generated list
+          body_path: ${{ runner.temp }}/notes.md
           prerelease: ${{ contains(github.ref_name, '-') }}
       - name: Update the website
         # The site shows the latest release's install steps, so it rebuilds

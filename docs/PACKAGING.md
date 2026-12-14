@@ -242,6 +242,12 @@ There is one Linux package (the owner's decision), so there's one thing to keep 
   - **Updates:** run the script again. It finds the latest release through
     GitHub's `/releases/latest` redirect (no API token), and swaps the
     folder only once the new one is complete.
+  - **A system too old for it is refused** (2026-12-14): before the swap it
+    compares the glibc the unpacked app needs with the system's, so an
+    update never replaces a version that works with one that doesn't start.
+    *Checked in containers:* Ubuntu 22.04 and Debian 12 refused, the old
+    version kept; Ubuntu 24.04 and Debian 13 installed. AppImage managers
+    don't check.
   - `--version`, `--file` and `--uninstall` are the other options.
     Uninstalling keeps the library and downloads, and says where they are.
 - **Or let an AppImage manager update it** (decision 2026-11-25): the

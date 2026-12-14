@@ -75,6 +75,22 @@ latest_tag() {
   printf '%s' "${url##*/}"
 }
 
+# The C library is the system's own, and an app built for a newer one doesn't
+# start. Stops before the old version, which still works, is replaced.
+check_system() {
+  local have need
+  have=$(getconf GNU_LIBC_VERSION 2>/dev/null | awk '{ print $2 }') || true
+  [[ -n "$have" ]] || return 0
+  need=$(find "$1/usr" -type f -exec grep -aohE 'GLIBC_2\.[0-9]+' {} + |
+    sed 's/^GLIBC_//' | sort -uV | tail -n 1) || true
+  [[ -n "$need" ]] || return 0
+  [[ "$(printf '%s\n' "$need" "$have" | sort -V | tail -n 1)" == "$have" ]] && return 0
+  say "Cinemakom $2 needs a newer Linux: glibc $need, and this system has $have."
+  say "Ubuntu 24.04, Debian 13, Fedora 40 and anything newer work."
+  [[ -d "$dest" ]] && say "The Cinemakom you have is unchanged."
+  die "not installed."
+}
+
 main() {
   local version="" file="" force=false
   while [[ $# -gt 0 ]]; do
@@ -130,6 +146,7 @@ main() {
   (cd "$tmp" && ./cinemakom.AppImage --appimage-extract >/dev/null) ||
     die "couldn't unpack the AppImage"
   [[ -x "$tmp/squashfs-root/AppRun" ]] || die "that file isn't a Cinemakom AppImage"
+  check_system "$tmp/squashfs-root" "$label"
   printf '%s\n' "$label" > "$tmp/squashfs-root/VERSION"
 
   # Swap the old version out only once the new one is complete. A running

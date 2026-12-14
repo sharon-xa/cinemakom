@@ -40,6 +40,8 @@ The `integration_test/` folder has live end-to-end tests (the player, downloads,
 fvm flutter build apk --release --split-per-abi   # APKs in build/app/outputs/flutter-apk/
 tool/build_all.sh                                  # Android APKs and the Linux AppImage into dist/<git describe>/
 ```
+Before a release, set the version in `pubspec.yaml`, write `docs/releases/v<version>.md` (the release's notes, English and Arabic), add the version to the Linux [metainfo](linux/packaging/io.github.sharon_xa.cinemakom.metainfo.xml), and run the release workflow by hand once: it builds every file and publishes nothing.
+
 Pushing a `v*` tag runs [the release workflow](.github/workflows/release.yml): it runs analyze and tests, then builds Android, Linux and Windows and publishes a GitHub release. Release APKs are signed with one permanent key. Locally, `android/key.properties` (gitignored) points to it. Without that file, a local build falls back to the debug key, which can't install over an official release.
 
 ## How it's built
