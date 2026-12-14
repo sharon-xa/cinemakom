@@ -5,6 +5,7 @@ import 'package:cinemakom/app/router.dart';
 import 'package:cinemakom/app/app.dart';
 import 'package:cinemakom/app/widgets/bulb_loader.dart';
 import 'package:cinemakom/app/widgets/error_view.dart';
+import 'package:cinemakom/app/widgets/media_image.dart';
 import 'package:cinemakom/core/network/api_endpoints.dart';
 import 'package:cinemakom/core/storage/preferences.dart';
 import 'package:cinemakom/data/models/download.dart';
@@ -49,6 +50,7 @@ Download _download(String id, {String? series, int season = 1, int n = 1}) {
     season: series == null ? null : season,
     episode: series == null ? null : n,
     kind: series == null ? VideoKind.movies : VideoKind.series,
+    posterUrl: 'https://cnth2.shabakaty.com/poster-$id.jpg',
     quality: '1080p',
     baseDirectory: 'root',
     directory: _dir,
@@ -135,6 +137,7 @@ void main() {
               title: LocalizedText(
                 en: kind == VideoKind.series ? 'A show' : 'Movie $id',
               ),
+              posterUrl: 'https://cnth2.shabakaty.com/poster-$id.jpg',
               kind: kind,
             ),
           ),
@@ -207,6 +210,11 @@ void main() {
     );
     await tester.pump();
     final card = find.byType(UpNextCard);
+    // A downloaded episode has no picture of its own
+    final shown = tester.widget<MediaImage>(
+      find.descendant(of: card, matching: find.byType(MediaImage)),
+    );
+    expect(shown.url, contains('poster-'));
     for (final text in ['Next downloaded', 'Season 1 · Episode 6']) {
       expect(
         find.descendant(of: card, matching: find.text(text)),

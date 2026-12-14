@@ -16,8 +16,12 @@ void main() {
     );
   });
 
-  test('never throws: offline gives unknown', () async {
+  test("never throws: a page that can't be read is unknown, and no internet "
+      "when its name isn't found", () async {
     final api = F([F.path(ApiEndpoints.statusUrl, offline)]);
-    expect(await StatusRepository(api).cinemanaHealth(), ServiceHealth.unknown);
+    Future<ServiceHealth> health({required bool found}) =>
+        StatusRepository(api, lookup: (_) async => found).cinemanaHealth();
+    expect(await health(found: true), ServiceHealth.unknown);
+    expect(await health(found: false), ServiceHealth.noInternet);
   });
 }

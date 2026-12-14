@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,12 +23,18 @@ final cinemanaHealthProvider = FutureProvider.autoDispose<ServiceHealth>((
     reachProvider.select((r) => (r.state, r.network)),
   );
   if (state == ReachState.noNetwork) return ServiceHealth.unknown;
-  return ref.read(statusRepositoryProvider).cinemanaHealth();
+  final health = await ref.read(statusRepositoryProvider).cinemanaHealth();
+  // The internet can come back behind the same Wi-Fi, so this isn't kept
+  if (health == ServiceHealth.noInternet && ref.mounted) {
+    final again = Timer(const Duration(seconds: 30), ref.invalidateSelf);
+    ref.onDispose(again.cancel);
+  }
+  return health;
 });
 
 /// The user-facing message for [error] (docs/OFFLINE.md §4.4). When the
 /// status page says Cinemana is down, that is said instead of blaming the
-/// connection; when it can't be read either, there's no internet at all.
+/// connection; when not even its name can be looked up, there's no internet.
 ///
 /// [reach] is what's known about the connection now: a request that failed
 /// before the app found out says the same as the rest. While the status page
@@ -49,7 +57,7 @@ String errorMessage(
           };
     return switch (kind) {
       ApiErrorKind.offline => l10n.errorOffline,
-      ApiErrorKind.unreachable when health == ServiceHealth.unknown =>
+      ApiErrorKind.unreachable when health == ServiceHealth.noInternet =>
         l10n.errorNoInternet,
       ApiErrorKind.unreachable => l10n.errorWrongNetwork,
       ApiErrorKind.network => l10n.errorNetwork,
@@ -73,7 +81,7 @@ String errorMessage(
   if (reach == ReachState.noNetwork) {
     return (title: l10n.offlineTitle, text: null);
   }
-  return health == ServiceHealth.unknown
+  return health == ServiceHealth.noInternet
       ? (title: l10n.noInternetTitle, text: l10n.noInternetText)
       : (title: l10n.unreachableTitle, text: l10n.unreachableText);
 }

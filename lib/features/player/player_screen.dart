@@ -795,6 +795,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                       when state.upNext != UpNext.none && !failed && !_locked)
                     UpNextCard(
                       next: next,
+                      posterUrl: widget.request.item.posterUrl,
                       upNext: state.upNext,
                       skips: state.skipsToNext,
                       onPlayNow: controller.playNext,

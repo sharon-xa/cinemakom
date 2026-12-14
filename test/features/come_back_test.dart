@@ -99,6 +99,39 @@ void main() {
     expect(find.text(wrongNetwork), findsNothing);
   });
 
+  // Seen on the phone just after its switch to mobile data
+  testWidgets('a status page that is only slow says nothing about the '
+      'internet', (tester) async {
+    final reach = FakeReachability(answers: false);
+    await pumpApp(
+      tester,
+      reach: reach,
+      hostLookup: (_) async => true,
+      api: gated(fixtureApi(), reach, statusPage: () => false),
+    );
+    await settle(tester);
+    expect(find.text(wrongNetwork), findsWidgets);
+    expect(find.text(noInternet), findsNothing);
+  });
+
+  testWidgets('no internet is asked about again', (tester) async {
+    final reach = FakeReachability(answers: false);
+    var found = false;
+    await pumpApp(
+      tester,
+      reach: reach,
+      hostLookup: (_) async => found,
+      api: gated(fixtureApi(), reach, statusPage: () => false),
+    );
+    await settle(tester);
+    expect(find.text(noInternet), findsWidgets);
+    found = true;
+    await tester.pump(const Duration(seconds: 31));
+    await settle(tester);
+    expect(find.text(wrongNetwork), findsWidgets);
+    expect(find.text(noInternet), findsNothing);
+  });
+
   testWidgets('the status page says it is down: that is the reason', (
     tester,
   ) async {

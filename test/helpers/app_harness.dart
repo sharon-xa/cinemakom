@@ -5,6 +5,7 @@ import 'package:cinemakom/features/settings/report_flow.dart';
 import 'dart:io';
 
 import 'package:cinemakom/core/downloads/connectivity_monitor.dart';
+import 'package:cinemakom/data/repositories/status_repository.dart';
 import 'package:cinemakom/data/repositories/download_store.dart';
 import 'package:cinemakom/data/repositories/downloads_repository.dart';
 import 'package:cinemakom/features/downloads/download_flow.dart';
@@ -116,6 +117,10 @@ Future<void> pumpApp(
 
   /// Whether Cinemana can be reached; by default it can.
   FakeReachability? reach,
+
+  /// Whether a host's name is found; by default it isn't (a status page that
+  /// can't be read then means no internet).
+  HostLookup? hostLookup,
   FakeEngine? engine,
   MemoryLibraryRepository? library,
   MemoryDownloadStore? downloads,
@@ -159,6 +164,7 @@ Future<void> pumpApp(
           return r;
         }),
         networkImagesProvider.overrideWithValue(false),
+        hostLookupProvider.overrideWithValue(hostLookup ?? (_) async => false),
         playerEngineFactoryProvider.overrideWithValue(
           () => engine ?? FakeEngine(),
         ),

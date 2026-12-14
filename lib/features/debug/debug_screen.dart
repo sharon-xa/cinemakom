@@ -255,9 +255,12 @@ class _DebugScreenState extends ConsumerState<DebugScreen> {
       ),
       _Probe('status page (Cinemana)', () async {
         final health = await status.cinemanaHealth();
-        return _ProbeResult(health == ServiceHealth.unknown ? 0 : 1, [
-          health.name,
-        ]);
+        return _ProbeResult(
+          health == ServiceHealth.unknown || health == ServiceHealth.noInternet
+              ? 0
+              : 1,
+          [health.name],
+        );
       }),
       _Probe(
         'faqQuestion',

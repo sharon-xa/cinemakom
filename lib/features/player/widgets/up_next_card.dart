@@ -21,6 +21,7 @@ class UpNextCard extends StatelessWidget {
   const UpNextCard({
     super.key,
     required this.next,
+    this.posterUrl,
     required this.upNext,
     this.skips = false,
     required this.onPlayNow,
@@ -28,6 +29,10 @@ class UpNextCard extends StatelessWidget {
   });
 
   final Episode next;
+
+  /// The series' poster, for an episode without a picture of its own: a
+  /// downloaded one (its poster is kept on the device).
+  final String? posterUrl;
   final UpNext upNext;
 
   /// [next] isn't the episode that follows, only the next downloaded one
@@ -72,7 +77,7 @@ class UpNextCard extends StatelessWidget {
                       width: _imageWidth,
                       height: _imageWidth * 9 / 16,
                       child: MediaImage(
-                        url: next.imageUrl,
+                        url: next.imageUrl ?? posterUrl,
                         borderRadius: const BorderRadius.all(
                           Radius.circular(6),
                         ),

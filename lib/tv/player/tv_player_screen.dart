@@ -586,6 +586,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen> {
                 _UpNextCard(
                   order: 1,
                   next: next,
+                  posterUrl: widget.request.item.posterUrl,
                   upNext: state.upNext,
                   skips: state.skipsToNext,
                   autofocus: true,
@@ -796,6 +797,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen> {
                   if (upNext)
                     _UpNextCard(
                       next: next!,
+                      posterUrl: widget.request.item.posterUrl,
                       upNext: state.upNext,
                       skips: state.skipsToNext,
                       autofocus: waiting,
@@ -974,6 +976,7 @@ class _Clock extends StatelessWidget {
 class _UpNextCard extends StatelessWidget {
   const _UpNextCard({
     required this.next,
+    required this.posterUrl,
     required this.upNext,
     required this.skips,
     required this.onPlayNow,
@@ -984,6 +987,7 @@ class _UpNextCard extends StatelessWidget {
   });
 
   final Episode next;
+  final String? posterUrl;
   final UpNext upNext;
 
   /// Only the next downloaded one, not the next episode.
@@ -1038,7 +1042,7 @@ class _UpNextCard extends StatelessWidget {
             width: 88,
             height: 50,
             child: MediaImage(
-              url: next.imageUrl,
+              url: next.imageUrl ?? posterUrl,
               borderRadius: const BorderRadius.all(Radius.circular(6)),
             ),
           ),
