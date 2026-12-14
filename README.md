@@ -5,24 +5,110 @@
 <h1 align="center">Cinemakom</h1>
 
 <p align="center">
-  An alternative app for <a href="https://cinemana.shabakaty.com">Cinemana</a>: movies, series and anime on Android phones, Android TV, Linux and Windows.<br>
-  English and Arabic (full right-to-left layout).
+  A free app for watching <a href="https://cinemana.shabakaty.com">Cinemana</a>'s movies, series and anime<br>
+  on Android, Android TV, Windows and Linux. In English and Arabic.
 </p>
 
 <p align="center">
-  <a href="https://cinemakom.sharon-xa.com/en/"><b>Website and downloads</b></a> · <a href="https://cinemakom.sharon-xa.com/">الموقع بالعربية</a>
+  <a href="https://cinemakom.sharon-xa.com/en/"><b>Download</b></a> ·
+  <a href="https://cinemakom.sharon-xa.com/"><b>التنزيل بالعربية</b></a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#help">Help</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/sharon-xa/cinemakom/releases/latest"><img src="https://img.shields.io/github/v/release/sharon-xa/cinemakom?label=download" alt="Latest release"></a>
+  <a href="https://github.com/sharon-xa/cinemakom/releases/latest"><img src="https://img.shields.io/github/v/release/sharon-xa/cinemakom?label=latest" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/sharon-xa/cinemakom" alt="MIT licence"></a>
 </p>
 
-> Cinemakom is an unofficial, independent client. It isn't affiliated with or endorsed by Shabakaty or Cinemana. It has no server of its own: it talks to Cinemana's public API directly, the same way the official website does.
+> [!IMPORTANT]
+> **Cinemana only works on Earthlink internet in Iraq**, so Cinemakom does too. On mobile data, another provider or a VPN, only the videos you've already downloaded will play.
+
+## What you get
+
+- **Up to 4K**, with a default quality you choose.
+- **Arabic and English subtitles**, with size and timing controls.
+- **Downloads** for movies, episodes or whole seasons, subtitles included. Pause and resume them, and watch offline.
+- **Continue watching and Favorites**, with no account needed.
+- **Skip intro, next episode, playback speed** and previews on the seek bar.
+- **Search** by title, actor, director or writer, and genre pages you can sort and filter.
+- **A separate TV interface**, made for the remote.
+- **No tracking, no ratings, no censorship.** [More on these choices](#good-to-know).
+
+## Install
+
+The easiest way is **[the website](https://cinemakom.sharon-xa.com/en/)**: pick your device, and it gives you the right file and the steps.
+
+Or take the file from the [latest release](https://github.com/sharon-xa/cinemakom/releases/latest):
+
+| Your device | File to download |
+|---|---|
+| Android phone or tablet | `…-android-arm64-v8a.apk` |
+| Android TV, Google TV, or an old 32-bit phone | `…-android-armeabi-v7a.apk` |
+| Windows (64-bit) | `…-windows-x64-setup.exe` |
+| Linux (64-bit) | [one command](#linux), or `…-linux-x64.AppImage` |
+
+iPhone, iPad, Mac and Apple TV aren't supported.
+
+### Android phone or tablet
+
+Open the APK you downloaded. Android asks you to allow installing apps from your browser or file manager: allow it, then install. To update, install the new APK over the old one. Your library and downloads stay.
+
+> **Still on v1.0.0?** Uninstall it once before installing a newer version, because it was signed with a temporary key. Uninstalling removes its library.
+
+### Android TV
+
+On the TV, open `cinemakom.sharon-xa.com/tv` in its browser or in the *Downloader* app. If the APK won't install, try the `arm64-v8a` one.
+
+<details>
+<summary>Install from a computer with adb</summary>
+
+Turn on wireless debugging on the TV, then run:
+
+```bash
+adb connect <tv-ip>:<port>
+adb install -r cinemakom-<version>-android-armeabi-v7a.apk
+```
+</details>
+
+### Windows
+
+Run the installer. It doesn't need admin rights.
+
+The installer isn't signed, so Windows may say **"Windows protected your PC"**. Click **More info**, then **Run anyway**.
+
+To update, run the newer installer. Your library and downloads stay.
+
+<details>
+<summary>Portable version and uninstalling</summary>
+
+- **Portable:** extract `cinemakom-<version>-windows-x64.zip` and run `cinemakom.exe`. Nothing else is needed.
+- **Uninstall:** Settings → Apps → Installed apps. It asks before deleting your library, and never deletes your downloaded videos.
+</details>
+
+### Linux
+
+Run this to install it, and again whenever you want to update. It doesn't need `sudo`:
+
+```bash
+curl -fsSL https://github.com/sharon-xa/cinemakom/releases/latest/download/install.sh | bash
+```
+
+Then open Cinemakom from your app menu. You need a distro from 2024 or later, such as Ubuntu 24.04, Debian 13, Fedora 40 or Arch. Only Wayland is supported, not X11.
+
+<details>
+<summary>AppImage and uninstalling</summary>
+
+- **AppImage:** download it, then run `chmod +x cinemakom-*.AppImage && ./cinemakom-*.AppImage`. [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever) and AppImageLauncher can keep it updated.
+- **Uninstall** (your library and downloads stay):
+  ```bash
+  curl -fsSL https://github.com/sharon-xa/cinemakom/releases/latest/download/install.sh | bash -s -- --uninstall
+  ```
+</details>
 
 ## Screenshots
 
-**Phone**
+### Phone
 
 <table>
   <tr>
@@ -37,7 +123,7 @@
   </tr>
 </table>
 
-**Desktop**
+### Desktop
 
 <table>
   <tr>
@@ -50,7 +136,7 @@
   </tr>
 </table>
 
-**Android TV**
+### Android TV
 
 <table>
   <tr>
@@ -65,182 +151,47 @@
   </tr>
 </table>
 
----
+## Keyboard shortcuts
 
-## Features
+These work in the player on Windows and Linux. You can also click the video to play or pause, and use the mouse wheel for volume.
 
-**Browsing**
-- Home with a featured carousel, curated collections, latest movies and series, most watched, new releases and a row for each genre.
-- Genre pages that scroll forever, with sorting (recently added, release date, most watched, A→Z) and filters for movies or series and audio language (Anime = Animation × Japanese, for example).
-- Search by title or by actor, director or writer, with recent searches saved on the device.
-- Title pages with synopsis, genres, trailer, IMDb or MyAnimeList link, cast and crew, and "More like this". Tap a person to see everything they're credited on.
-- Series with season and episode pickers. Very long seasons (One Piece is one season of 1,000+ episodes) are split into blocks of 50.
-
-**Player**
-- Every quality the title has, up to 4K, with a default you pick in Settings.
-- Arabic and English subtitles with size and sync controls. Anime also gets the styled Arabic track on desktop.
-- Resume where you stopped, Skip intro, Next episode with an "Up next" countdown, and seek-bar previews.
-- Speed and fit modes. Brightness and volume swipes and double-tap seek on phones. Keyboard and mouse on desktop (see [shortcuts](#desktop-player-shortcuts)).
-
-**Library and downloads**
-- Continue watching and Favorites, kept on the device. No account needed.
-- Download movies, episodes or a whole season with their subtitles. You choose the quality each time and see the file sizes. Downloads can be paused and resumed and play offline.
-
-**Android TV**
-- A separate interface built for the remote (D-pad, OK, Back), with tabs across the top. Every action can be reached and the focus never gets stuck.
-
-## Platforms
-
-| Platform | Status |
-|---|---|
-| Android phones and tablets | ✅ Tested on a real phone (120 Hz, 4K playback) |
-| Android TV / Google TV | ✅ Tested on a TCL Google TV. Uses the same APK as phones |
-| Linux (x64) | ✅ Tested |
-| Windows (x64) | ✅ Tested on Windows 11 (4K playback, downloads, installer and portable zip) |
-| iOS, iPadOS, macOS, tvOS | ❌ Not supported |
-
-## Install
-
-The easiest way is the website, [cinemakom.sharon-xa.com](https://cinemakom.sharon-xa.com/en/): pick your device and it gives you the right file and the steps. On a TV, open `cinemakom.sharon-xa.com/tv` in its browser or in *Downloader*.
-
-Or download the file for your device from the [latest release](https://github.com/sharon-xa/cinemakom/releases/latest). `SHA256SUMS.txt` holds the checksums.
-
-### Android phone or tablet
-Install `cinemakom-<version>-android-arm64-v8a.apk`. Use `armeabi-v7a` on an old 32-bit phone. Android will ask you to allow installing apps from your browser or file manager.
-
-### Android TV
-Most TVs need `armeabi-v7a`: many run a 32-bit system even on a 64-bit chip. If that APK won't install, try `arm64-v8a`. To sideload it:
-- with a sideloading app on the TV (such as *Downloader*) and the APK's download link, or
-- from a computer with `adb`: turn on wireless debugging on the TV, then
-  ```bash
-  adb connect <tv-ip>:<port>
-  adb install -r cinemakom-<version>-android-armeabi-v7a.apk
-  ```
-
-Cinemakom appears in the TV's app list and opens in the TV interface.
-
-> **Upgrading from v1.0.0:** v1.0.0 was signed with a temporary key, so Android won't install newer versions over it. Uninstall it once, then install the new APK. From then on, each update installs over the last and keeps your library and downloads.
-
-### Linux
-Install it for your user (no `sudo`):
-```bash
-curl -fsSL https://github.com/sharon-xa/cinemakom/releases/latest/download/install.sh | bash
-```
-Cinemakom then shows up in your app menu, or run `cinemakom`. Run the same command again to update. To remove it: `curl -fsSL https://github.com/sharon-xa/cinemakom/releases/latest/download/install.sh | bash -s -- --uninstall` (your library and downloads stay).
-
-Or download `cinemakom-<version>-linux-x64.AppImage`, make it executable and run it: `chmod +x cinemakom-*.AppImage && ./cinemakom-*.AppImage`. AppImage managers such as [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever) and AppImageLauncher can update it, downloading only what changed.
-
-It runs on any 64-bit distro from 2024 on (glibc 2.39, such as Ubuntu 24.04, Debian 13, Fedora 40, Arch) and brings everything the player needs, so there's nothing else to install.
-
-### Windows
-Run `cinemakom-<version>-windows-x64-setup.exe`. It installs for your user, with no admin rights, and adds Cinemakom to the Start menu. To update, run the next version's installer: it installs over the last one and keeps your library. To remove it, use Settings → Apps → Installed apps. It asks before deleting your library, and never deletes your downloaded videos.
-
-Or extract `cinemakom-<version>-windows-x64.zip` and run `cinemakom.exe`. Everything it needs, libmpv included, is in the folder.
-
-The installer isn't signed, so the first time it runs, Windows SmartScreen says "Windows protected your PC". Click **More info**, then **Run anyway**. It has been tested on Windows 11. Please report anything that doesn't work (Settings → Help → Report a bug, or [open an issue](https://github.com/sharon-xa/cinemakom/issues)).
-
-## Desktop player shortcuts
+<details>
+<summary>Show all shortcuts</summary>
 
 | Key | Action |
 |---|---|
-| Space, K | Play / pause |
-| ← / → | Back / forward 10 s |
-| Shift + ← / → | Back / forward 60 s |
-| ↑ / ↓ | Volume ±5 |
+| Space or K | Play or pause |
+| ← / → | Back or forward 10 seconds |
+| Shift + ← / → | Back or forward 60 seconds |
+| ↑ / ↓ | Volume up or down |
+| 0–9 | Jump to 0–90% of the video |
+| F or double-click | Full screen |
 | M | Mute |
-| F, double-click | Full screen |
-| Esc | Leave full screen, else close a menu, else leave the player |
+| C | Next subtitle choice |
 | S | Skip intro |
 | N | Next episode |
-| C | Next subtitle choice |
-| [ / ] | Slower / faster |
-| 0–9 | Jump to 0–90% |
+| [ / ] | Slower or faster |
+| Esc | Leave full screen, close a menu, or leave the player |
+</details>
 
-The mouse wheel changes the volume, and clicking the video plays or pauses it. The seek bar runs left to right in Arabic too.
+## Good to know
 
-## What Cinemakom doesn't do
+- **It's unofficial.** Cinemakom is an independent app, not affiliated with or endorsed by Shabakaty or Cinemana. It has no server of its own: everything comes straight from Cinemana.
+- **Your library stays on your device.** There's no login, so your history and favorites don't sync with the Cinemana website or between devices.
+- **No tracking.** It never contacts Cinemana's tracking or ad servers. If Cinemana stops answering, it checks the public status page to tell you why.
+- **No ratings.** You won't see scores, age ratings, likes or "Top rated" lists.
+- **No censorship.** Nothing is hidden, blurred or skipped, and there are no parental controls.
 
-These are deliberate choices:
-- **No ratings.** No star or IMDb scores, age ratings, likes or "Top rated" lists.
-- **No censorship.** Nothing is filtered, blurred or skipped, and there are no parental controls.
-- **No account features.** Anything that needs a Shabakaty login (server-side history, likes, comments) is out of scope. Your library lives on your device.
-- **No tracking.** The app never calls Cinemana's telemetry, ad or IP-check hosts. The only outside request it makes is to the public status page, and only after the API fails, so it can tell you when Cinemana itself is down.
+## Help
 
----
+**Nothing loads?** Check that you're on Earthlink and turn off any VPN.
 
-## Building from source
+**Found a bug?** In the app, go to **Settings → Help → Report a bug**. It fills in your app version and device, and you can send it by email or on GitHub. You can also [open an issue](https://github.com/sharon-xa/cinemakom/issues) here. If it happened with a video, say which title.
 
-### Requirements
-- [fvm](https://fvm.app). The project is pinned to **Flutter 3.50.2** (Dart 3.14.2) in `.fvmrc`, so always run `fvm flutter`, not `flutter`.
-- **Linux:** `clang cmake ninja-build pkg-config`, GTK 3 headers and libmpv (on Debian/Ubuntu: `libgtk-3-dev libmpv-dev`). Building the AppImage needs only Docker.
-- **Android:** the Android SDK and JDK 17 or newer.
-- **Windows:** Visual Studio 2022 with the "Desktop development with C++" workload.
+## For developers
 
-### Run
-```bash
-fvm install                  # installs the pinned Flutter
-fvm flutter pub get          # also generates the localization classes
-fvm flutter run -d linux     # the quickest way to see the app
-fvm flutter run -d linux --dart-define=CINEMAKOM_TV=true   # the TV interface in a 960×540 window: arrows, Enter = OK, Esc = Back
-fvm flutter run -d <android-device-id>                     # `fvm flutter devices` lists them
-```
-The Android emulator shows no video at all, so test playback on a real device.
-
-### Check
-```bash
-fvm flutter analyze          # must be clean
-fvm flutter test             # unit and widget tests (no network)
-fvm dart run tool/api_contract_check.dart   # does the live API still behave as docs/API.md says?
-```
-The `integration_test/` folder has live end-to-end tests (the player, downloads, the TV interface, screenshots and frame-time checks on a device). [`AGENTS.md`](AGENTS.md#commands) lists how to run each one.
-
-### Release builds
-```bash
-fvm flutter build apk --release --split-per-abi   # APKs in build/app/outputs/flutter-apk/
-tool/build_all.sh                                  # Android APKs and the Linux AppImage into dist/<git describe>/
-```
-Pushing a `v*` tag runs [the release workflow](.github/workflows/release.yml): it runs analyze and tests, then builds Android, Linux and Windows and publishes a GitHub release. Release APKs are signed with one permanent key. Locally, `android/key.properties` (gitignored) points to it. Without that file, a local build falls back to the debug key, which can't install over an official release.
-
-## How it's built
-
-Flutter, with [Riverpod](https://riverpod.dev) for state, [go_router](https://pub.dev/packages/go_router), [dio](https://pub.dev/packages/dio), [drift](https://drift.simonbinder.eu) (SQLite) and [background_downloader](https://pub.dev/packages/background_downloader). Video plays through **ExoPlayer** on Android (mpv stuttered on 4K there) and **[media_kit](https://github.com/media-kit/media-kit) (mpv)** on desktop, both behind one `PlayerEngine` interface.
-
-```
-lib/
-  app/        shell, routing, theme, shared widgets, translations (ARB)
-  core/       network (the only place that builds URLs and headers), storage, player engines, downloads, platform
-  data/       models, tolerant JSON parsers, paging, repositories
-  features/   phone, tablet and desktop screens: home, search, details, player, library, downloads, settings…
-  tv/         the separate Android TV interface (focus system, screens, player)
-test/         unit and widget tests, with fixtures captured from the real API
-integration_test/   live end-to-end, screenshot and performance tests
-tool/         API contract check, fixture capture, logo and icon generator, release build script
-```
-
-The API is undocumented and its JSON is inconsistent (the same field comes under different names), so parsing is hand-written and skips bad items instead of failing.
-
-## Documentation
-
-| File | What's in it |
-|---|---|
-| [`AGENTS.md`](AGENTS.md) | Rules for contributors (human or AI). **Read it first** |
-| [`docs/API.md`](docs/API.md) | The reverse-engineered Cinemana API: endpoints, headers, parameters, limits, quirks |
-| [`docs/DESIGN.md`](docs/DESIGN.md) | The "Marquee" design system: colours, type, components, screen layouts, logo |
-| [`docs/PLAN.md`](docs/PLAN.md) | Architecture, the feature list and what's done |
-| [`docs/PLAYER.md`](docs/PLAYER.md) | The player: architecture, features, measurements |
-| [`docs/TV.md`](docs/TV.md) | The Android TV interface and its focus rules |
-| [`docs/DOWNLOADS.md`](docs/DOWNLOADS.md) | How downloads stay reliable (pause, resume, expired links, recovery) |
-
-## Contributing
-
-Bug reports and pull requests are welcome. Before you send code:
-- read [`AGENTS.md`](AGENTS.md) and the doc for the area you're changing,
-- make `fvm flutter analyze` and `fvm flutter test` pass,
-- put every new string in both `lib/app/l10n/app_en.arb` and `app_ar.arb`, and check the screen in Arabic (RTL),
-- keep to the product rules above (no ratings, no censorship, no login features).
-
-To report a bug, the easiest way is **Settings → Help → Report a bug** in the app: it fills in the app version and your device for you, by email or as a GitHub issue. Say which title you were watching.
+Cinemakom is built with Flutter. [CONTRIBUTING.md](CONTRIBUTING.md) covers building it, running the tests, how the code is organised and how to send a change.
 
 ## Licence
 
-Cinemakom is released under the [MIT licence](LICENSE). The bundled fonts (IBM Plex Sans, IBM Plex Sans Arabic, Big Shoulders Display and Reem Kufi) are under the SIL Open Font License; their licences are in [`assets/fonts/licenses/`](assets/fonts/licenses). Posters, artwork and videos shown in the app and in the screenshots belong to their owners and come from Cinemana.
+[MIT](LICENSE). The bundled fonts are under the SIL Open Font License ([their licences](assets/fonts/licenses)). Posters, artwork and videos in the app and the screenshots belong to their owners and come from Cinemana.
