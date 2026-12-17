@@ -626,37 +626,43 @@ void main() {
       expect(tv.focused, startsWith('Default quality'));
     });
 
-    testWidgets('the end shows the name and mark; panels never move the page', (
-      tester,
-    ) async {
-      final tv = await _openTab(tester, 4);
-      await tv.focusLabel('About and licenses');
-      final mark = tester.getRect(find.text('Cinemakom').last);
-      expect(mark.bottom, lessThanOrEqualTo(540));
-      double offset() => tester
-          .stateList<ScrollableState>(find.byType(Scrollable))
-          .firstWhere((s) => s.position.axis == Axis.vertical)
-          .position
-          .pixels;
-      // Up past Activity log, GitHub and Report a bug.
-      for (var i = 0; i < 4; i++) {
+    testWidgets(
+      'the end shows the name, mark and credit; panels never move the page',
+      (tester) async {
+        final tv = await _openTab(tester, 4);
+        await tv.focusLabel('About and licenses');
+        final mark = tester.getRect(find.text('Cinemakom').last);
+        expect(mark.bottom, lessThanOrEqualTo(540));
+        // The credit under the name is on screen too.
+        final credit = tester.getRect(
+          find.text('Films and series from Cinemana, by Earthlink.'),
+        );
+        expect(credit.bottom, lessThanOrEqualTo(540));
+        double offset() => tester
+            .stateList<ScrollableState>(find.byType(Scrollable))
+            .firstWhere((s) => s.position.axis == Axis.vertical)
+            .position
+            .pixels;
+        // Up past Activity log, GitHub and Report a bug.
+        for (var i = 0; i < 4; i++) {
+          await tv.up();
+        }
+        expect(tv.focused, startsWith('Subtitle size'));
+        final before = offset();
+        final markBefore = tester.getRect(find.text('Cinemakom').last);
+        await tv.ok();
+        await tv.back();
+        expect(tv.focused, startsWith('Subtitle size'));
+        expect(offset(), before);
+        expect(tester.getRect(find.text('Cinemakom').last), markBefore);
+        // Back up from the end: every row shows as it's focused (the ring
+        // check in each press), up to the first.
         await tv.up();
-      }
-      expect(tv.focused, startsWith('Subtitle size'));
-      final before = offset();
-      final markBefore = tester.getRect(find.text('Cinemakom').last);
-      await tv.ok();
-      await tv.back();
-      expect(tv.focused, startsWith('Subtitle size'));
-      expect(offset(), before);
-      expect(tester.getRect(find.text('Cinemakom').last), markBefore);
-      // Back up from the end: every row shows as it's focused (the ring
-      // check in each press), up to the first.
-      await tv.up();
-      await tv.up();
-      await tv.up();
-      expect(tv.focused, startsWith('Language'));
-    });
+        await tv.up();
+        await tv.up();
+        expect(tv.focused, startsWith('Language'));
+      },
+    );
 
     testWidgets('About and licenses lists the packages; Back returns', (
       tester,

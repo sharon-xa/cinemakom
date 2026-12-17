@@ -28,7 +28,8 @@ import '../../app/widgets/page_end.dart';
 
 /// Settings: language, screen rotation (phones and tablets), default
 /// quality, subtitles and subtitle size, downloads (the folder on desktop,
-/// the gallery on Android phones and tablets), help (DESIGN.md §8).
+/// the gallery on Android phones and tablets), help, then the mark, the
+/// app's name and the credit to Earthlink (DESIGN.md §8).
 /// Changes apply at once and are saved.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -330,6 +331,18 @@ class SettingsScreen extends ConsumerWidget {
                 const CinemakomMark(size: 40, semanticLabel: null),
                 const SizedBox(height: MarqueeSpace.s),
                 Text(l10n.appTitle, style: text.caption),
+                const SizedBox(height: MarqueeSpace.xs),
+                // The credit: every title comes from Earthlink's Cinemana.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: MarqueeSpace.measure,
+                  ),
+                  child: Text(
+                    l10n.settingsCredit,
+                    textAlign: TextAlign.center,
+                    style: text.caption,
+                  ),
+                ),
               ],
             ),
           ],

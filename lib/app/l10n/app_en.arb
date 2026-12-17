@@ -80,6 +80,10 @@
   "@settingsAbout": {
     "description": "Settings row: opens the open-source licenses page"
   },
+  "settingsCredit": "Films and series from Cinemana, by Earthlink.",
+  "@settingsCredit": {
+    "description": "Settings: the credit under the app's name at the bottom of the page. Cinemana is Earthlink's service; every title in the app comes from it."
+  },
   "subtitleArabic": "Arabic",
   "@subtitleArabic": {
     "description": "Subtitle choice: Arabic subtitles"

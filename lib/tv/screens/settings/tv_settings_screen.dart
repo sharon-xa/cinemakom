@@ -27,7 +27,8 @@ import '../../widgets/tv_shelf.dart';
 /// Settings on TV (docs/TV.md §7.8, the TV Settings design): one column of
 /// rows in groups (App: Language; Playback: Default quality, Default
 /// subtitles, Subtitle size; Help: Report a bug and GitHub, which show QR
-/// codes to scan with a phone, then Licenses), zone 0. OK opens a panel on
+/// codes to scan with a phone, then Licenses), zone 0, then the mark, the
+/// app's name and the credit to Earthlink. OK opens a panel on
 /// the current value. Changing the language turns the app RTL or LTR in
 /// place, focus staying on the Language row. Screen rotation isn't here:
 /// TVs don't rotate.
@@ -207,6 +208,13 @@ class TvSettingsScreen extends ConsumerWidget {
                           style: MarqueeTvText.of(context).caption,
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 8),
+                    // The credit: every title comes from Earthlink's
+                    // Cinemana.
+                    Text(
+                      l10n.settingsCredit,
+                      style: MarqueeTvText.of(context).caption,
                     ),
                   ],
                 ),

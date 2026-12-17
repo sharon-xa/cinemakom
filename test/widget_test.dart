@@ -392,6 +392,26 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
+    testWidgets('the end of the page credits Earthlink, in both languages', (
+      tester,
+    ) async {
+      final store = MemoryPreferenceStore({PreferenceKeys.language: 'en'});
+      await pumpApp(tester, store: store);
+      await openSettings(tester);
+      const credit = 'Films and series from Cinemana, by Earthlink.';
+      await tester.scrollUntilVisible(find.text(credit), 200);
+      expect(find.text(credit), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      store.values[PreferenceKeys.language] = 'ar';
+      await pumpApp(tester, store: store);
+      await tester.tap(findTab('الإعدادات'));
+      await tester.pumpAndSettle();
+      const arabic = 'الأفلام والمسلسلات من سينمانا، التابع لإيرثلنك.';
+      await tester.scrollUntilVisible(find.text(arabic), 200);
+      expect(find.text(arabic), findsOneWidget);
+    });
+
     testWidgets('settings survive a restart', (tester) async {
       final store = MemoryPreferenceStore({PreferenceKeys.language: 'en'});
       await pumpApp(tester, store: store);
