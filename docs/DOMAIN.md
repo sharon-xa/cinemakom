@@ -66,7 +66,7 @@ Nothing may point at a name before it works. So: the new names first (D1), then 
   - `me@sharon-xa.com`: unchanged. Never remove it.
   - *Done when:* `curl -sI https://cinemakom.sharon-xa.com/tv` is a 301 to `https://cinemakom.com/tv` (which then goes on to `/tv/`), `/en/` likewise.
 
-- [ ] **D6 Release 3.0.2** *(this repo; the owner says when to push and tag)*. The version, its notes (the domain and email change, the new download link), the usual release checks (`tool/android_smoke.py`, `tool/update_test.py`), then the release workflow, which also rebuilds the website through its Render deploy hook.
+- [x] **D6 Release 3.0.2** *(this repo; published 2026-12-18)*. Tried as `v3.0.2-rc.1` first; the Linux update from 3.0.1 run here on the dry run's AppImage, Windows from 3.0.1, 3.0.0 and 2.0.0 in the workflow; `tool/android_smoke.py` skipped (no phone, owner's call: only text and links changed). Checksums and attestations checked; the website offers 3.0.2. The version, its notes (the domain and email change, the new download link), the usual release checks (`tool/android_smoke.py`, `tool/update_test.py`), then the release workflow, which also rebuilds the website through its Render deploy hook.
 
 - [ ] **D7 Everything outside** *(the owner, or with Chrome)*.
   - GitHub *Website* fields: `cinemakom` and `cinemakom-website` → `https://cinemakom.com`, `cinemakom-web` → `https://watch.cinemakom.com` (`gh repo edit --homepage`). *Done 2026-12-18.*
