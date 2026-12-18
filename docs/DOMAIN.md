@@ -69,7 +69,7 @@ Nothing may point at a name before it works. So: the new names first (D1), then 
 - [ ] **D6 Release 3.0.2** *(this repo; the owner says when to push and tag)*. The version, its notes (the domain and email change, the new download link), the usual release checks (`tool/android_smoke.py`, `tool/update_test.py`), then the release workflow, which also rebuilds the website through its Render deploy hook.
 
 - [ ] **D7 Everything outside** *(the owner, or with Chrome)*.
-  - GitHub *Website* fields: `cinemakom` and `cinemakom-website` → `https://cinemakom.com`, `cinemakom-web` → `https://watch.cinemakom.com` (`gh repo edit --homepage`).
+  - GitHub *Website* fields: `cinemakom` and `cinemakom-website` → `https://cinemakom.com`, `cinemakom-web` → `https://watch.cinemakom.com` (`gh repo edit --homepage`). *Done 2026-12-18.*
   - Google Search Console: add `cinemakom.com` as a Domain property (a TXT record in Cloudflare), submit `https://cinemakom.com/sitemap-index.xml`, and use *Change of address* from a URL-prefix property for `https://cinemakom.sharon-xa.com/` (it needs the 301s of D5 in place). Bing: import again from Search Console.
   - Later, if wanted: the web app as a Search Console property too.
 
