@@ -70,7 +70,7 @@ Nothing may point at a name before it works. So: the new names first (D1), then 
 
 - [ ] **D7 Everything outside** *(the owner, or with Chrome)*.
   - GitHub *Website* fields: `cinemakom` and `cinemakom-website` → `https://cinemakom.com`, `cinemakom-web` → `https://watch.cinemakom.com` (`gh repo edit --homepage`). *Done 2026-12-18.*
-  - Google Search Console: add `cinemakom.com` as a Domain property (a TXT record in Cloudflare), submit `https://cinemakom.com/sitemap-index.xml`, and use *Change of address* from a URL-prefix property for `https://cinemakom.sharon-xa.com/` (it needs the 301s of D5 in place). Bing: import again from Search Console.
+  - Google Search Console: add `cinemakom.com` as a Domain property (a TXT record in Cloudflare), submit `https://cinemakom.com/sitemap-index.xml`, and use *Change of address* from a URL-prefix property for `https://cinemakom.sharon-xa.com/` (it needs the 301s of D5 in place). Bing: import again from Search Console. *Google done 2026-12-18:* the Domain property `cinemakom.com` (verified by a `google-site-verification` TXT at the apex: never remove it), its sitemap read (*Success*), and *Change of address* from the URL-prefix property `https://cinemakom.sharon-xa.com/` (auto-verified by the `sharon-xa.com` Domain property) to `cinemakom.com`: validation passed, the move started. *Left:* Bing.
   - Later, if wanted: the web app as a Search Console property too.
 
 ## 5. Risks and open questions
