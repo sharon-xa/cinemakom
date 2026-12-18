@@ -83,6 +83,15 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="3.0.2" date="2026-12-18">
+      <description>
+        <p>Cinemakom has its own address, cinemakom.com, and bug reports go to support@cinemakom.com.</p>
+        <ul>
+          <li>Settings says where the films and series come from: Cinemana, by Earthlink.</li>
+          <li>The links in the app and the install script go to cinemakom.com.</li>
+        </ul>
+      </description>
+    </release>
     <release version="3.0.1" date="2026-12-14">
       <description>
         <p>The library opens again after going back to an older version and updating, and the install script is easier to follow.</p>
