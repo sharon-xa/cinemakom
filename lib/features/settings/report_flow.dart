@@ -14,7 +14,7 @@ const projectUrl = 'https://github.com/sharon-xa/cinemakom';
 /// [projectUrl] without the scheme, to show or type ("github.com/…").
 const projectUrlShort = 'github.com/sharon-xa/cinemakom';
 
-const bugReportEmail = 'me@sharon-xa.com';
+const bugReportEmail = 'support@cinemakom.com';
 
 /// What a report says about the app and the device.
 typedef BugReportInfo = AppInfo;

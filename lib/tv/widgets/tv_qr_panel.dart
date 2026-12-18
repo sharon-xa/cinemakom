@@ -11,7 +11,7 @@ import 'tv_button.dart';
 
 /// One code in a [showTvQrPanel]: what scanning it does ([label], "By
 /// email"), the [data] it holds, and a short form to type instead
-/// ([short], "me@sharon-xa.com").
+/// ([short], "support@cinemakom.com").
 typedef TvQrCode = ({String label, String data, String short});
 
 /// A side panel of QR codes to scan with a phone: TVs rarely have a mail app

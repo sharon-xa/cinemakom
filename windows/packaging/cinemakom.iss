@@ -10,6 +10,7 @@
 #define MyAppExeName "cinemakom.exe"
 #define MyAppPublisher "Cinemakom"
 #define MyAppURL "https://github.com/sharon-xa/cinemakom"
+#define MyAppWebsite "https://cinemakom.com"
 #define MyAppId "io.github.sharon_xa.cinemakom"
 
 #ifndef MyAppVersion
@@ -33,7 +34,7 @@ AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 VersionInfoVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-AppPublisherURL={#MyAppURL}
+AppPublisherURL={#MyAppWebsite}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
 DefaultDirName={autopf}\{#MyAppName}

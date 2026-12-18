@@ -311,7 +311,7 @@ jobs:
         # request, so GitHub's generated list alone would miss it.
         run: |
           {
-            echo "**Download:** pick your device at https://cinemakom.sharon-xa.com/en/ (بالعربية: https://cinemakom.sharon-xa.com/). On a TV, type \`cinemakom.sharon-xa.com/tv\`."
+            echo "**Download:** pick your device at https://cinemakom.com/en/ (بالعربية: https://cinemakom.com/). On a TV, type \`cinemakom.com/tv\`. iPhone, iPad and Mac: https://watch.cinemakom.com in the browser."
             echo
             cat "docs/releases/${TAG_NAME%%-*}.md"
           } > "$RUNNER_TEMP/notes.md"

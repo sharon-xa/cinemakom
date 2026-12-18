@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://cinemakom.sharon-xa.com/en/"><b>Download</b></a> ·
-  <a href="https://cinemakom.sharon-xa.com/"><b>التنزيل بالعربية</b></a> ·
+  <a href="https://cinemakom.com/en/"><b>Download</b></a> ·
+  <a href="https://cinemakom.com/"><b>التنزيل بالعربية</b></a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#help">Help</a>
 </p>
@@ -37,7 +37,7 @@
 
 ## Install
 
-The easiest way is **[the website](https://cinemakom.sharon-xa.com/en/)**: pick your device, and it gives you the right file and the steps.
+The easiest way is **[the website](https://cinemakom.com/en/)**: pick your device, and it gives you the right file and the steps.
 
 Or take the file from the [latest release](https://github.com/sharon-xa/cinemakom/releases/latest):
 
@@ -48,7 +48,7 @@ Or take the file from the [latest release](https://github.com/sharon-xa/cinemako
 | Windows (64-bit) | `…-windows-x64-setup.exe` |
 | Linux (64-bit) | [one command](#linux), or `…-linux-x64.AppImage` |
 
-iPhone, iPad, Mac and Apple TV aren't supported.
+There's no app for iPhone, iPad, Mac or Apple TV: on those, use the web version at [watch.cinemakom.com](https://watch.cinemakom.com) in the browser (like the apps, it works only on Earthlink).
 
 ### Android phone or tablet
 
@@ -58,7 +58,7 @@ Open the APK you downloaded. Android asks you to allow installing apps from your
 
 ### Android TV
 
-On the TV, open `cinemakom.sharon-xa.com/tv` in its browser or in the *Downloader* app. If the APK won't install, try the `arm64-v8a` one.
+On the TV, open `cinemakom.com/tv` in its browser or in the *Downloader* app. If the APK won't install, try the `arm64-v8a` one.
 
 <details>
 <summary>Install from a computer with adb</summary>

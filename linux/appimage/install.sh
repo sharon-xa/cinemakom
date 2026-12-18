@@ -305,7 +305,7 @@ main() {
   done
 
   [[ "$(uname -s)" == Linux ]] || die "This is the Linux installer." \
-    "For other devices: https://cinemakom.sharon-xa.com/en/"
+    "For other devices: https://cinemakom.com/en/"
   [[ "$(uname -m)" == x86_64 ]] || die "Cinemakom needs a 64-bit PC (x86_64)." "This one is $(uname -m)."
   [[ "$(ldd --version 2>&1 || true)" != *musl* ]] ||
     die "Cinemakom doesn't work on this Linux." \

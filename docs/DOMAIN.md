@@ -27,6 +27,8 @@ The plan (2026-12-18) for leaving the owner's personal domain, `sharon-xa.com`, 
 4. **The old names keep working, for good:** `cinemakom.sharon-xa.com` answers every path with a 301 to the same path on `cinemakom.com` (`/tv` is in past release notes and typed on TVs), and `me@sharon-xa.com` keeps forwarding (installed apps still send to it).
 5. **`cinemakom.pages.dev` redirects to `watch.cinemakom.com`.** It wasn't shared, so no favorites or progress need moving.
 6. **The app ships the change in a small 3.0.2** as soon as the new domain is live: the email, the installer's link and the release notes.
+7. **No paid Render domain** (*the owner, 2026-12-18*): the plan's 2 free custom domains are both used, so `render.yaml` swaps `cinemakom.sharon-xa.com` for `cinemakom.com` in one push instead of keeping both until D5 (the old name is down from that push until Render verifies the new one and the redirect is turned on, minutes). `www` is a Cloudflare redirect, never a Render domain.
+8. **A new Pages project for the web app** (*the owner, 2026-12-18*): `cinemakom.pages.dev` is in another Cloudflare account than `cinemakom.com`, so the web app is uploaded to a new project in the account that holds the zone, and `watch.cinemakom.com` added there.
 
 ## 3. The order
 
@@ -36,7 +38,7 @@ Nothing may point at a name before it works. So: the new names first (D1), then 
 
 - [ ] **D0 Access.** Chrome with the Claude extension connected, signed in to Cloudflare and Render (it wasn't connected on 2026-12-18). Or the owner does the dashboard steps from this list.
 
-- [ ] **D1 The new names work** *(Cloudflare and Render dashboards)*.
+- [ ] **D1 The new names work** *(Cloudflare and Render dashboards)*. *Done 2026-12-18 in Cloudflare:* `@` CNAME → `cinemakom-website.onrender.com` (DNS only, flattened: it resolves to Render's addresses), `www` CNAME → `cinemakom.com` (proxied) with a Single Redirect `https://www.cinemakom.com/*` → `https://cinemakom.com/${1}` (301, query kept), Always Use HTTPS on; Email Routing on `cinemakom.com` (MX, DKIM, SPF) with `support@` → the owner's verified inbox, and `_dmarc` `v=DMARC1; p=none;`. Ready but inactive in `sharon-xa.com`: the Single Redirect *cinemakom.sharon-xa.com to cinemakom.com* (`http.host eq "cinemakom.sharon-xa.com"` → `concat("https://cinemakom.com", http.request.uri.path)`, 301, query kept), live once the `cinemakom` record is proxied (D5). *Left:* Render (the website's push, D2) and the Pages project (D3).
   - Website: in Render, add `cinemakom.com` and `www.cinemakom.com` to `cinemakom-website` (through `render.yaml`'s `domains` in D2, since the blueprint owns them, or the dashboard first and `render.yaml` to match). In the `cinemakom.com` zone: `@` CNAME → `cinemakom-website.onrender.com` (Cloudflare flattens it at the apex) and `www` CNAME → the same, both **DNS only** (grey cloud), as the old record is, so Render issues the certificates. Render redirects `www` to the apex. Wait for both to show *Verified* and a certificate.
   - Web app: in Pages → the project → Custom domains, add `watch.cinemakom.com` (Cloudflare adds the CNAME to `cinemakom.pages.dev` itself). Also check here whether the project is connected to git or uploaded by hand, for the web app's README.
   - Email: Email Routing on `cinemakom.com` (it adds the MX and SPF records), a rule `support@` → the owner's address (the destination already verified for `me@sharon-xa.com`). Add a DMARC record (`_dmarc` TXT `v=DMARC1; p=none;`) so forwarded mail isn't marked as spam.
@@ -49,11 +51,11 @@ Nothing may point at a name before it works. So: the new names first (D1), then 
 
 - [ ] **D3 The web app moves** *(the web app session, its repo)*. `README.md:5` → `watch.cinemakom.com` (its only URL to swap), `:105` names the Pages project and its custom domain, the clone URL at `:49` → `sharon-xa/cinemakom-web`, and a link to the apps at `cinemakom.com` (`:68`, where it compares the web version with the apps; perhaps the link row at `:5` too). No code change: it runs at the root of any hostname. README edits need no upload; when site files change, `node tools/stamp.mjs` first.
 
-- [ ] **D4 The app moves** *(this repo)*.
+- [x] **D4 The app moves** *(this repo; 2026-12-18)*.
   - `bugReportEmail` → `support@cinemakom.com` (`report_flow.dart`), the comment in `tv_qr_panel.dart`, the test in `tv_tabs_test.dart`, `.github/ISSUE_TEMPLATE/config.yml`.
   - `README.md`: the download links → `https://cinemakom.com/en/` and `https://cinemakom.com/`, the TV line → `cinemakom.com/tv`, and line 51 says iPhone, iPad and Mac can use `watch.cinemakom.com` in the browser.
   - `linux/appimage/install.sh:308` and the release notes' line in `release.yml:314` → `cinemakom.com`.
-  - `windows/packaging/cinemakom.iss` `MyAppURL` and the metainfo's `homepage` → `https://cinemakom.com` (the bug tracker and source stay on GitHub).
+  - The Windows installer's publisher link (`MyAppWebsite`; `MyAppURL` stays GitHub, as it builds the issues and releases links) and the metainfo's `homepage` → `https://cinemakom.com` (the bug tracker and source stay on GitHub).
   - `docs/TV_CHECK.md:102`: the address the check expects.
   - Analyze, the tests, commit.
   - *Done when:* nothing in the repo outside this file and past release notes mentions `sharon-xa.com` (`grep -rn sharon-xa.com` minus `io.github.sharon_xa`).

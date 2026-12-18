@@ -683,7 +683,7 @@ void main() {
       await tv.ok();
       expect(find.text("Scan with your phone's camera"), findsOneWidget);
       expect(find.byType(QrImageView), findsNWidgets(2));
-      expect(find.text('me@sharon-xa.com'), findsOneWidget);
+      expect(find.text('support@cinemakom.com'), findsOneWidget);
       expect(tv.focused, 'OK');
       await tv.back();
       expect(tv.focused, 'Report a bug');
