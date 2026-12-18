@@ -25,7 +25,7 @@ The plan (2026-12-18) for leaving the owner's personal domain, `sharon-xa.com`, 
 2. **The web app is `watch.cinemakom.com`**, a custom domain on its Cloudflare Pages project. The website offers it to iPhone, iPad and Mac users and anyone who can't install an app.
 3. **Bug reports go to `support@cinemakom.com`**, forwarded by Cloudflare Email Routing to the owner's inbox.
 4. **The old names keep working, for good:** `cinemakom.sharon-xa.com` answers every path with a 301 to the same path on `cinemakom.com` (`/tv` is in past release notes and typed on TVs), and `me@sharon-xa.com` keeps forwarding (installed apps still send to it).
-5. **`cinemakom.pages.dev` redirects to `watch.cinemakom.com`.** It wasn't shared, so no favorites or progress need moving.
+5. **`cinemakom.pages.dev` is left as it is** (*the owner, 2026-12-18*: nobody uses it, so no redirect). It wasn't shared, so no favorites or progress need moving.
 6. **The app ships the change in a small 3.0.2** as soon as the new domain is live: the email, the installer's link and the release notes.
 7. **No paid Render domain** (*the owner, 2026-12-18*): the plan's 2 free custom domains are both used, so `render.yaml` swaps `cinemakom.sharon-xa.com` for `cinemakom.com` in one push instead of keeping both until D5 (the old name is down from that push until Render verifies the new one and the redirect is turned on, minutes). `www` is a Cloudflare redirect, never a Render domain.
 8. **A new Pages project for the web app** (*the owner, 2026-12-18*): `cinemakom.pages.dev` is in another Cloudflare account than `cinemakom.com`, so the web app is uploaded to a new project in the account that holds the zone, and `watch.cinemakom.com` added there.
@@ -60,11 +60,11 @@ Nothing may point at a name before it works. So: the new names first (D1), then 
   - Analyze, the tests, commit.
   - *Done when:* nothing in the repo outside this file and past release notes mentions `sharon-xa.com` (`grep -rn sharon-xa.com` minus `io.github.sharon_xa`).
 
-- [ ] **D5 The old names redirect** *(Cloudflare; after D2 is live)*. *`cinemakom.sharon-xa.com` done 2026-12-18:* the record proxied, the rule live, checked with curl (`/tv?x=1` → `https://cinemakom.com/tv?x=1`, and over http). *Left:* `cinemakom.pages.dev`, which is in the owner's other Cloudflare account.
+- [x] **D5 The old names redirect** *(Cloudflare; after D2 is live)*. *Done 2026-12-18:* the record proxied, the rule live, checked with curl (`/tv?x=1` → `https://cinemakom.com/tv?x=1`, and over http). `cinemakom.pages.dev` (in the owner's other Cloudflare account) is dropped from the plan: nobody uses it.
   - In the `sharon-xa.com` zone, turn the `cinemakom` record's proxy **on** (orange cloud; Universal SSL already covers `*.sharon-xa.com`) and add a Single Redirect rule: hostname equals `cinemakom.sharon-xa.com` → `concat("https://cinemakom.com", http.request.uri.path)`, 301, keep the query string. Then remove `cinemakom.sharon-xa.com` from `render.yaml`'s `domains`.
-  - `cinemakom.pages.dev`: a Bulk Redirect (account level: a list with `cinemakom.pages.dev` → `https://watch.cinemakom.com`, keeping the path and query string, plus a rule that turns it on), Cloudflare's documented way to send a `pages.dev` name to a custom domain.
+  - ~~`cinemakom.pages.dev`: a Bulk Redirect (account level: a list with `cinemakom.pages.dev` → `https://watch.cinemakom.com`, keeping the path and query string, plus a rule that turns it on), Cloudflare's documented way to send a `pages.dev` name to a custom domain.~~ Dropped (owner, 2026-12-18).
   - `me@sharon-xa.com`: unchanged. Never remove it.
-  - *Done when:* `curl -sI https://cinemakom.sharon-xa.com/tv` is a 301 to `https://cinemakom.com/tv` (which then goes on to `/tv/`), `/en/` likewise, and `https://cinemakom.pages.dev/` → `https://watch.cinemakom.com/`.
+  - *Done when:* `curl -sI https://cinemakom.sharon-xa.com/tv` is a 301 to `https://cinemakom.com/tv` (which then goes on to `/tv/`), `/en/` likewise.
 
 - [ ] **D6 Release 3.0.2** *(this repo; the owner says when to push and tag)*. The version, its notes (the domain and email change, the new download link), the usual release checks (`tool/android_smoke.py`, `tool/update_test.py`), then the release workflow, which also rebuilds the website through its Render deploy hook.
 
