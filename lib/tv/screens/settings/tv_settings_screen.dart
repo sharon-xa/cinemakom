@@ -12,6 +12,7 @@ import '../../../app/widgets/bulb_loader.dart';
 import '../../../core/storage/preferences.dart';
 import '../../../features/settings/report_flow.dart';
 import '../../../features/settings/settings_labels.dart';
+import '../../../features/updates/update_providers.dart';
 import '../../focus/tv_focusable.dart';
 import '../../focus/tv_panel.dart';
 import '../../focus/tv_screen.dart';
@@ -23,6 +24,7 @@ import '../../widgets/tv_focus_look.dart';
 import '../../widgets/tv_list_row.dart';
 import '../../widgets/tv_qr_panel.dart';
 import '../../widgets/tv_shelf.dart';
+import '../../widgets/tv_update.dart';
 
 /// Settings on TV (docs/TV.md §7.8, the TV Settings design): one column of
 /// rows in groups (App: Language; Playback: Default quality, Default
@@ -40,6 +42,7 @@ class TvSettingsScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
+    final update = ref.watch(appUpdateProvider);
 
     Future<void> pick<T>(
       String title,
@@ -153,6 +156,26 @@ class TvSettingsScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 16),
                     _Heading(l10n.settingsHelp),
+                    // Keyed: it comes and goes, and the rows under it keep
+                    // the focus.
+                    if (update != null)
+                      KeyedSubtree(
+                        key: const ValueKey('newVersion'),
+                        child: settingsRow(
+                          l10n.settingsNewVersion,
+                          update.version,
+                          () => showTvUpdatePanel(context, update.version),
+                        ),
+                      ),
+                    settingsRow(
+                      l10n.settingsCheckUpdates,
+                      settings.checkForUpdates
+                          ? l10n.settingsCheckUpdatesOn
+                          : l10n.settingsCheckUpdatesOff,
+                      () => notifier.setCheckForUpdates(
+                        !settings.checkForUpdates,
+                      ),
+                    ),
                     settingsRow(l10n.settingsReportBug, null, () async {
                       final info = await ref.read(bugReportInfoProvider.future);
                       if (!context.mounted) return;

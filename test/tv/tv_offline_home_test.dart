@@ -119,7 +119,7 @@ void main() {
   ) async {
     final tv = await pump(tester, downloads: _downloads(), library: _library());
     expect(tv.focused, 'Old movie');
-    expect(tv.focusPath, '1/1:0');
+    expect(tv.focusPath, '1/2:0');
     expect(find.text('FEATURED'), findsNothing);
     expect(find.text('2 episodes'), findsOneWidget);
     expect(find.text('1080p'), findsNWidgets(2));
@@ -171,7 +171,7 @@ void main() {
     await tv.back();
     await tv.back();
     await tv.down();
-    expect(tv.focusPath, startsWith('1/1:'));
+    expect(tv.focusPath, startsWith('1/2:'));
 
     await tv.focusLabel('New movie');
     await tester.sendKeyEvent(LogicalKeyboardKey.select);

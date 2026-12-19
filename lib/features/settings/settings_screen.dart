@@ -20,6 +20,8 @@ import '../../core/platform/platform_info.dart';
 import '../../core/storage/preferences.dart';
 import '../../data/repositories/downloads_repository.dart'
     show defaultDesktopFolder;
+import '../updates/update_flow.dart';
+import '../updates/update_providers.dart';
 import 'gallery_flow.dart';
 import 'report_flow.dart';
 import 'settings_labels.dart';
@@ -44,6 +46,7 @@ class SettingsScreen extends ConsumerWidget {
     final text = MarqueeText.of(context);
     final settings = ref.watch(settingsProvider);
     final glass = ref.watch(liquidGlassProvider);
+    final update = ref.watch(appUpdateProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final gutter = MarqueeSpace.pageGutter(MediaQuery.sizeOf(context).width);
 
@@ -278,6 +281,23 @@ class SettingsScreen extends ConsumerWidget {
             SettingsGroup(
               title: l10n.settingsHelp,
               rows: [
+                // Keyed: it comes and goes, and the rows under it keep the
+                // keyboard's focus.
+                if (update != null)
+                  SettingsRow(
+                    key: const ValueKey('newVersion'),
+                    label: l10n.settingsNewVersion,
+                    value: update.version,
+                    onTap: () => openUpdatePage(context),
+                  ),
+                SettingsRow(
+                  label: l10n.settingsCheckUpdates,
+                  value: settings.checkForUpdates
+                      ? l10n.settingsCheckUpdatesOn
+                      : l10n.settingsCheckUpdatesOff,
+                  onTap: () =>
+                      notifier.setCheckForUpdates(!settings.checkForUpdates),
+                ),
                 SettingsRow(
                   label: l10n.settingsReportBug,
                   onTap: () => _reportBug(context, ref),

@@ -22,10 +22,12 @@ import 'package:cinemakom/data/repositories/download_store.dart';
 import 'package:cinemakom/data/repositories/downloads_repository.dart';
 import 'package:cinemakom/data/repositories/library_repository.dart';
 import 'package:cinemakom/main.dart' show noRetry;
+import 'package:cinemakom/features/updates/update_providers.dart';
 import 'package:cinemakom/tv/tv_app.dart';
 import 'package:cinemakom/tv/tv_router.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -163,6 +165,26 @@ void main() {
     // The tabs run along the reading direction (R12).
     final along = arabic ? _left : _right;
 
+    // A newer version is out: Home's notice, how to get it, and Settings.
+    testWidgets('TV update notice ($l)', (tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await _pump(
+        tester,
+        arabic: arabic,
+        overrides: [latestTagProvider.overrideWithValue(() async => 'v99.1.0')],
+      );
+      await _wait(tester, 5000);
+      await _key(tester, _down);
+      await _shot(tester, '$l-update-home', wait: 1000);
+      await _key(tester, _ok);
+      await _shot(tester, '$l-update-panel', wait: 1000);
+      await _key(tester, _back);
+      await _key(tester, _up, times: 2);
+      await _key(tester, along, times: 4);
+      await _key(tester, _down, times: 5);
+      await _shot(tester, '$l-update-settings', wait: 1000);
+    });
+
     testWidgets('TV screens ($l)', (tester) async {
       await _pump(tester, arabic: arabic);
       await _shot(tester, '$l-01-home', wait: 7000);
@@ -207,7 +229,7 @@ void main() {
       await _key(tester, _back);
       // Settings → Help → Activity log, then its QR code (the real server,
       // on this machine's Wi-Fi, closed with the panel).
-      await _key(tester, _down, times: 6);
+      await _key(tester, _down, times: 7);
       await _key(tester, _ok);
       await _shot(tester, '$l-09b-activity-log', wait: 1000);
       await _key(tester, _ok);

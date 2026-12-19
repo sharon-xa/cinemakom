@@ -24,6 +24,7 @@ Status legend: ✅ used · ⚙️ works but unused · ❌ dead or broken · 🔒
 | `cnth2.shabakaty.com` | Posters, covers, staff photos, subtitles, seek-preview sprites. Posters aren't signed; subtitles are | ✅ |
 | `cdn.shabakaty.com` → `cndw1…6.shabakaty.com` | Video files. `cdn` (two IPs) answers **302** to one node per file, always the same one; follow redirects. The nodes are caches (Apache Traffic Server) in front of S3-style storage. The newest bucket often fails there, and another node then serves the same URL (§3, Downloading video files) | ✅ |
 | `6b1m6vnfz2jk.statuspage.io/api/v2/components.json` (`shabakaty.statuspage.io`) | Public Atlassian status page with a "Cinemana" group, used by the Android app | ✅ `StatusRepository.cinemanaHealth()`, only after API calls fail |
+| `cinemakom.com/version.json` | Our own website: the latest release | ✅ `AppSite.latestTag()`, at most once a day, without Cinemana's headers |
 | `thumbnail.shabakaty.com/api/series/seasonposters` | Season posters | ❌ 500, also on the website |
 | `rating.shabakaty.com` | User ratings | 🚫 ratings; also needs the bundle's app ID |
 | `cinemana.shabakaty.com/api/info/{ShabakatyInfo,userInfo}/`, `…/whatismyip`, `share./tv.shabakaty.com/whatismyip`, `shabakaty.com/clip/`, `hacheckphp.php` | Telemetry and ISP/IP checks (POSTs device info) | 🚫 never call |
@@ -399,6 +400,9 @@ From 210 live streams (181 at `2160p`) of 833 recent and popular titles. **Cinem
 | Endpoint | Source | Status | Verified parameters and behaviour | Response |
 |---|---|---|---|---|
 | `https://6b1m6vnfz2jk.statuspage.io/api/v2/components.json` | A | ✅ `serviceStatus()` | Public, no login or keys. A "Cinemana" group (`group: true`) has the components "API" and "Search Engine" (`group_id` = the group's `id`). The parser takes the worst status of the group and its components (`parseCinemanaHealth`). Call it only after API failures. `summary.json` and `status.json` also exist | `{page, components: [{id, name, status: operational \| degraded_performance \| under_maintenance \| partial_outage \| major_outage, group, group_id, components}]}` |
+
+### Cinemakom's latest version
+Not Cinemana's: the website (github.com/sharon-xa/cinemakom-website) makes `https://cinemakom.com/version.json` at each build: `{tag: "v3.0.2", publishedAt, builtAt}`. `AppSite.latestTag()` (`lib/core/network/app_site.dart`) reads `tag` alone, with a 10 s limit, and gives `null` for anything else. `appUpdateProvider` asks at most once a day (an hour after a failure, when the app comes back to the front) and compares it with the installed version; a tag that isn't `x.y.z` (a pre-release) is never shown. Nothing is sent but the request itself. Off: Settings → Help → Check for new versions.
 
 ### Dead, excluded and login-only
 

@@ -44,6 +44,7 @@ class SettingsGroup extends StatelessWidget {
               for (var i = 0; i < rows.length; i++) ...[
                 if (i > 0) const Divider(),
                 _RowCorners(
+                  key: rows[i].key,
                   corners: SettingsGroup.cornersAt(i, rows.length),
                   child: rows[i],
                 ),
@@ -67,7 +68,7 @@ class SettingsGroup extends StatelessWidget {
 
 /// Tells a [SettingsRow] its corners in a [SettingsGroup].
 class _RowCorners extends InheritedWidget {
-  const _RowCorners({required this.corners, required super.child});
+  const _RowCorners({super.key, required this.corners, required super.child});
 
   final BorderRadius corners;
 

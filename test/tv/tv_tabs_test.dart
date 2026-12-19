@@ -643,8 +643,9 @@ void main() {
             .firstWhere((s) => s.position.axis == Axis.vertical)
             .position
             .pixels;
-        // Up past Activity log, GitHub and Report a bug.
-        for (var i = 0; i < 4; i++) {
+        // Up past Activity log, GitHub, Report a bug and Check for new
+        // versions.
+        for (var i = 0; i < 5; i++) {
           await tv.up();
         }
         expect(tv.focused, startsWith('Subtitle size'));

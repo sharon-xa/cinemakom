@@ -17,6 +17,7 @@ import '../../theme/tv_space.dart';
 import '../../tv_navigation.dart';
 import '../../widgets/tv_continue_row.dart';
 import '../../widgets/tv_row.dart';
+import '../../widgets/tv_update.dart';
 import 'tv_home_hero.dart';
 import 'tv_offline_home.dart';
 
@@ -139,24 +140,25 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
             ),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 26)),
+          const SliverToBoxAdapter(child: TvUpdateNotice(order: 1)),
           if (saved != null && saved.isNotEmpty)
             SliverPadding(
               key: const ValueKey('saved'),
               padding: const EdgeInsets.only(bottom: 18),
               sliver: SliverToBoxAdapter(
-                child: TvSavedRow(order: 1, titles: saved, initial: offline),
+                child: TvSavedRow(order: 2, titles: saved, initial: offline),
               ),
             ),
           SliverToBoxAdapter(
             key: const ValueKey('continue'),
-            child: TvContinueRow(order: 2, downloadedFirst: _wasOffline),
+            child: TvContinueRow(order: 3, downloadedFirst: _wasOffline),
           ),
           if (!offline)
             SliverList.builder(
               itemCount: rows.length,
               itemBuilder: (_, i) => Padding(
                 padding: const EdgeInsets.only(top: 18),
-                child: rows[i](3 + i),
+                child: rows[i](4 + i),
               ),
             ),
           const SliverToBoxAdapter(child: SizedBox(height: TvSpace.safeV)),

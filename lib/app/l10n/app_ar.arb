@@ -360,5 +360,16 @@
   "posterSaved": "حُفظ في {place}",
   "posterSaveFailed": "تعذّر حفظ الملصق",
   "posterFileName": "ملصق {title}",
-  "posterImageType": "صور"
+  "posterImageType": "صور",
+  "updateAvailable": "صدر Cinemakom {version}",
+  "updateGet": "تحديث",
+  "updateHide": "إخفاء حتى الإصدار التالي",
+  "updateNoBrowser": "للتحديث، افتح {address} في المتصفح",
+  "settingsNewVersion": "إصدار جديد",
+  "settingsCheckUpdates": "التحقق من الإصدارات الجديدة",
+  "settingsCheckUpdatesOn": "مفعّل",
+  "settingsCheckUpdatesOff": "متوقف",
+  "tvUpdateHide": "إخفاء",
+  "tvUpdateHow": "على هذا التلفاز، افتح تطبيق Downloader أو المتصفح واكتب هذا العنوان:",
+  "tvUpdateKeeps": "ثم ثبّته فوق هذا الإصدار. تبقى مفضلتك وسجلّك وتنزيلاتك كما هي."
 }

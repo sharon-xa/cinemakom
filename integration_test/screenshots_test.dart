@@ -23,6 +23,7 @@ import 'package:cinemakom/features/details/widgets/poster_viewer.dart';
 import 'package:cinemakom/features/library/widgets/favorite_button.dart';
 import 'package:cinemakom/features/settings/widgets/settings_group.dart';
 import 'package:cinemakom/features/staff/widgets/person_photo.dart';
+import 'package:cinemakom/features/updates/update_providers.dart';
 import 'package:flutter/gestures.dart'
     show
         PointerDeviceKind,
@@ -52,6 +53,7 @@ import 'package:material_ui/material_ui.dart'
         FocusManager,
         Icons,
         Scrollable,
+        SizedBox,
         SliverGrid,
         TextField,
         Tooltip,
@@ -103,6 +105,7 @@ Future<void> _pump(
   LibraryRepository? library,
   DownloadStore? downloads,
   Downloader? downloader,
+  String? latestTag,
 }) async {
   tester.view
     ..physicalSize = size * 2
@@ -113,6 +116,7 @@ Future<void> _pump(
       retry: noRetry,
       overrides: [
         preferenceStoreProvider.overrideWith((ref) => store),
+        latestTagProvider.overrideWithValue(() async => latestTag),
         // Always in memory: the real database would carry watch progress
         // from one run to the next ("Resume" instead of "Play"), and the
         // real downloader can't be started again in each test.
@@ -409,6 +413,35 @@ void main() {
     await _shot(tester, '07-phone-settings-ar');
     await tester.tap(_tab('الرئيسية'));
     await _shot(tester, '08-phone-home-ar');
+  });
+
+  // A newer version is out: Home's notice and Settings → Help.
+  testWidgets('update notice', (tester) async {
+    for (final (name, size) in [
+      ('phone', phone),
+      ('desktop', const Size(1280, 800)),
+    ]) {
+      for (final lang in ['en', 'ar']) {
+        await tester.pumpWidget(const SizedBox());
+        await _pump(
+          tester,
+          MemoryPreferenceStore({PreferenceKeys.language: lang}),
+          size,
+          latestTag: 'v99.1.0',
+        );
+        await _shot(tester, 'update-$name-home-$lang', wait: 5000);
+        await tester.tap(_tab(lang == 'en' ? 'Settings' : 'الإعدادات'));
+        await _wait(tester, 500);
+        await tester.ensureVisible(
+          find.text(
+            lang == 'en'
+                ? 'Check for new versions'
+                : 'التحقق من الإصدارات الجديدة',
+          ),
+        );
+        await _shot(tester, 'update-$name-settings-$lang', wait: 1000);
+      }
+    }
   });
 
   testWidgets('tablet: top bar', (tester) async {

@@ -1,6 +1,7 @@
 import 'package:cinemakom/features/details/widgets/poster_viewer.dart';
 import 'package:cinemakom/features/settings/activity_log_flow.dart';
 import 'package:cinemakom/features/settings/report_flow.dart';
+import 'package:cinemakom/features/updates/update_providers.dart';
 
 import 'dart:io';
 
@@ -138,6 +139,9 @@ Future<void> pumpApp(
   NoMediaFolder? noMedia,
   FakePosterFiles? posterFiles,
   BackgroundActivity? background,
+
+  /// The latest release's tag on the website; by default it can't be read.
+  Future<String?> Function()? latestTag,
 }) async {
   // The TV UI draws at 960 × 540 dp, ratio 2 (docs/TV.md §6.1, the TCL).
   if (tv) {
@@ -190,6 +194,7 @@ Future<void> pumpApp(
         bugReportInfoProvider.overrideWith(
           (ref) async => (version: '1.0.0 (1)', device: 'Test device'),
         ),
+        latestTagProvider.overrideWithValue(latestTag ?? () async => null),
         savedPostersProvider.overrideWithValue(FakeSavedPosters()),
         noMediaFolderProvider.overrideWithValue(noMedia ?? FakeNoMediaFolder()),
         backgroundActivityProvider.overrideWithValue(

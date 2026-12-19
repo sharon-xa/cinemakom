@@ -14,6 +14,7 @@ import '../../data/models/catalog_models.dart';
 import '../../data/paging/media_sources.dart';
 import '../../data/paging/paged_media.dart';
 import '../downloads/download_flow.dart';
+import '../updates/update_notice.dart';
 import 'home_providers.dart';
 import 'widgets/home_hero.dart';
 import 'widgets/continue_row.dart';
@@ -137,6 +138,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       )
                     : const SizedBox(height: MarqueeSpace.xxl),
               ),
+              SliverToBoxAdapter(child: UpdateNotice(gutter: gutter)),
               SliverToBoxAdapter(
                 child: offline
                     ? OfflineNotice(hasDownloads: saved.isNotEmpty)

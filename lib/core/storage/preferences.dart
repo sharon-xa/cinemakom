@@ -98,6 +98,7 @@ class AppSettings {
     this.downloadsInGallery = DownloadsInGallery.show,
     this.downloadConnections = DownloadConnections.standard,
     this.showFrameRate = false,
+    this.checkForUpdates = true,
   });
 
   final AppLanguage? language;
@@ -122,6 +123,10 @@ class AppSettings {
   /// (`FrameRateHud`, docs/DESKTOP.md §8.11), to check how smooth it is.
   final bool showFrameRate;
 
+  /// Asks cinemakom.com once a day whether a newer version is out
+  /// (`appUpdateProvider`).
+  final bool checkForUpdates;
+
   /// The language the UI shows: English until one has been chosen.
   AppLanguage get effectiveLanguage => language ?? AppLanguage.english;
 
@@ -137,6 +142,7 @@ class AppSettings {
     DownloadsInGallery? downloadsInGallery,
     DownloadConnections? downloadConnections,
     bool? showFrameRate,
+    bool? checkForUpdates,
   }) => AppSettings(
     language: language ?? this.language,
     defaultQuality: defaultQuality ?? this.defaultQuality,
@@ -147,6 +153,7 @@ class AppSettings {
     downloadsInGallery: downloadsInGallery ?? this.downloadsInGallery,
     downloadConnections: downloadConnections ?? this.downloadConnections,
     showFrameRate: showFrameRate ?? this.showFrameRate,
+    checkForUpdates: checkForUpdates ?? this.checkForUpdates,
   );
 
   @override
@@ -160,7 +167,8 @@ class AppSettings {
       other.downloadFolder == downloadFolder &&
       other.downloadsInGallery == downloadsInGallery &&
       other.downloadConnections == downloadConnections &&
-      other.showFrameRate == showFrameRate;
+      other.showFrameRate == showFrameRate &&
+      other.checkForUpdates == checkForUpdates;
 
   @override
   int get hashCode => Object.hash(
@@ -173,6 +181,7 @@ class AppSettings {
     downloadsInGallery,
     downloadConnections,
     showFrameRate,
+    checkForUpdates,
   );
 }
 
@@ -339,6 +348,17 @@ abstract final class PreferenceKeys {
   /// is off: the bar is solid until the user turns the glass on.
   static const liquidGlass = 'liquidGlass';
 
+  /// 0 turns the check for a new version off
+  /// ([AppSettings.checkForUpdates]).
+  static const checkForUpdates = 'checkForUpdates';
+
+  /// The latest release the website named (`3.1.0`), when it was asked
+  /// (milliseconds since 1970), and the one whose notice was closed
+  /// (`appUpdateProvider`).
+  static const latestVersion = 'latestVersion';
+  static const versionCheckedAt = 'versionCheckedAt';
+  static const hiddenVersion = 'hiddenVersion';
+
   static const all = {
     language,
     defaultQuality,
@@ -354,6 +374,10 @@ abstract final class PreferenceKeys {
     showFrameRate,
     liquidGlass,
     backgroundHint,
+    checkForUpdates,
+    latestVersion,
+    versionCheckedAt,
+    hiddenVersion,
   };
 }
 
@@ -397,6 +421,7 @@ AppSettings readSettings(PreferenceStore store) {
         )] ??
         defaults.downloadConnections,
     showFrameRate: store.getInt(PreferenceKeys.showFrameRate) == 1,
+    checkForUpdates: store.getInt(PreferenceKeys.checkForUpdates) != 0,
   );
 }
 
@@ -431,6 +456,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
   Future<void> setShowFrameRate(bool show) async {
     state = state.copyWith(showFrameRate: show);
     await _store.setInt(PreferenceKeys.showFrameRate, show ? 1 : 0);
+  }
+
+  Future<void> setCheckForUpdates(bool check) async {
+    state = state.copyWith(checkForUpdates: check);
+    await _store.setInt(PreferenceKeys.checkForUpdates, check ? 1 : 0);
   }
 
   Future<void> setDefaultQuality(PreferredQuality quality) async {
