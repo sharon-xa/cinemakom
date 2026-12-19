@@ -30,9 +30,17 @@ class MediaRepository {
   /// run and on a 403, the player on a 403 (docs/DOWNLOADS.md §13.2 rule 16).
   static const Duration minStreamValidity = Duration(hours: 6);
 
-  /// `null` when the server has no usable record for [id].
-  Future<MediaDetails?> details(String id) async =>
-      parseMediaDetails(await _api.fetch(ApiEndpoints.videoInfo(id)));
+  /// `null` when the server has no usable record for [id]: an unknown title,
+  /// or one it took out (400, docs/API.md §2), though its lists may still
+  /// show it.
+  Future<MediaDetails?> details(String id) async {
+    try {
+      return parseMediaDetails(await _api.fetch(ApiEndpoints.videoInfo(id)));
+    } on ApiException catch (e) {
+      if (e.isNoRecord) return null;
+      rethrow;
+    }
+  }
 
   /// Every episode, sorted by season then episode. Pass [MediaItem.seriesId].
   Future<List<Episode>> episodes(String seriesId) async =>

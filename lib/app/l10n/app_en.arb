@@ -316,7 +316,7 @@
   "@errorCinemanaDown": {
     "description": "The status page says Cinemana is down"
   },
-  "titleUnavailable": "This title isn't available.",
+  "titleUnavailable": "This title isn't available on Cinemana.",
   "@titleUnavailable": {
     "description": "Details could not be found"
   },
@@ -1513,5 +1513,9 @@
   "tvUpdateHow": "On this TV, open the Downloader app or the browser and type this address:",
   "@tvUpdateHow": {"description": "TV update panel, above cinemakom.com/tv. Downloader is an app's name"},
   "tvUpdateKeeps": "Then install it over this version. Your favorites, history and downloads stay.",
-  "@tvUpdateKeeps": {"description": "TV update panel, under the address"}
+  "@tvUpdateKeeps": {"description": "TV update panel, under the address"},
+  "titleGone": "Cinemana no longer lists this title, so it may not play.",
+  "@titleGone": {"description": "Details of a movie that search still shows but whose record Cinemana removed. Play is still offered"},
+  "seriesGone": "Cinemana no longer lists this series, so its episodes can't be shown.",
+  "@seriesGone": {"description": "Details of a series that search still shows but whose record and episode list Cinemana removed. Play may still start its first episode"}
 }

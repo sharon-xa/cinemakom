@@ -52,6 +52,10 @@ class ApiException implements Exception {
 
   bool get isConnection => kind.isConnection;
 
+  /// The server answered that it has no such title (docs/API.md §2): asking
+  /// again can't help.
+  bool get isNoRecord => kind == ApiErrorKind.http && statusCode == 400;
+
   @override
   String toString() {
     final status = statusCode == null ? '' : ' $statusCode';

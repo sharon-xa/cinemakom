@@ -74,7 +74,7 @@
   "errorTimeout": "يتأخر سينمانا في الرد.",
   "errorServer": "حدث خطأ من جهة سينمانا.",
   "errorCinemanaDown": "سينمانا متوقف حاليًا. حاول لاحقًا.",
-  "titleUnavailable": "هذا العمل غير متاح.",
+  "titleUnavailable": "هذا العمل غير متاح على سينمانا.",
   "seasonNumber": "الموسم {number}",
   "episodeNumber": "الحلقة {number}",
   "episodeNumbers": "الحلقات {numbers}",
@@ -371,5 +371,7 @@
   "settingsCheckUpdatesOff": "متوقف",
   "tvUpdateHide": "إخفاء",
   "tvUpdateHow": "على هذا التلفاز، افتح تطبيق Downloader أو المتصفح واكتب هذا العنوان:",
-  "tvUpdateKeeps": "ثم ثبّته فوق هذا الإصدار. تبقى مفضلتك وسجلّك وتنزيلاتك كما هي."
+  "tvUpdateKeeps": "ثم ثبّته فوق هذا الإصدار. تبقى مفضلتك وسجلّك وتنزيلاتك كما هي.",
+  "titleGone": "لم يعد سينمانا يعرض هذا العمل، وقد لا يعمل.",
+  "seriesGone": "لم يعد سينمانا يعرض هذا المسلسل، لذلك لا يمكن عرض حلقاته."
 }

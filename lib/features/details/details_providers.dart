@@ -82,6 +82,19 @@ final seriesEpisodesProvider = Provider.autoDispose
       );
     });
 
+/// Whether Cinemana has no record of a title its lists still show: no
+/// [details], and for a series no [episodes] either (some broken records
+/// still list them). Trying again can't help, so the page says so instead.
+bool titleIsGone(AsyncValue<MediaDetails?> details, SeriesEpisodes? episodes) {
+  if (!details.hasValue || details.hasError || details.value != null) {
+    return false;
+  }
+  if (episodes == null) return true;
+  final error = episodes.error;
+  if (error != null) return error is ApiException && error.isNoRecord;
+  return episodes.list.isEmpty && !episodes.loading;
+}
+
 /// "More like this" for the title [id].
 final recommendationsProvider = FutureProvider.autoDispose
     .family<List<MediaItem>, String>((ref, id) async {

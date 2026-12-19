@@ -132,6 +132,10 @@ class DetailsScreen extends ConsumerWidget {
     );
     // Said once: the episodes and More like this fail for the same reason.
     final unloaded = record == null && details.hasError;
+    final gone = titleIsGone(
+      details,
+      item.isSeries ? ref.watch(seriesEpisodesProvider(item.seriesId)) : null,
+    );
     return page(
       ListView(
         padding: EdgeInsetsDirectional.only(bottom: pageEndSpace(context)),
@@ -156,13 +160,27 @@ class DetailsScreen extends ConsumerWidget {
                 compact: true,
               ),
             ),
+          if (gone)
+            Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                gutter,
+                MarqueeSpace.l,
+                gutter,
+                0,
+              ),
+              child: Text(
+                item.isSeries ? l10n.seriesGone : l10n.titleGone,
+                style: MarqueeText.of(context).body
+                    .copyWith(color: MarqueeColors.creamSoft),
+              ),
+            ),
           if (item.isSeries)
             EpisodeList(
               // Keeps its season when the message above it goes.
               key: const ValueKey('episodes'),
               seriesId: item.seriesId,
               gutter: gutter,
-              pageSays: unloaded,
+              pageSays: unloaded || gone,
               onPlay: (episode) => playOrSay(
                 context,
                 ref,

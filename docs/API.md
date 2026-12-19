@@ -107,6 +107,7 @@ A negative page or offset counts as 0. Past the end, every list endpoint answers
 | `allVideoInfo`: unknown ID | `400 []` |
 | `allVideoInfo`: `0` / `abc` | `400`, empty body |
 | `allVideoInfo` for some deleted or broken titles (e.g. `1184051`) | **`200`, empty `text/html` body**, while its episodes and streams still exist |
+| A series taken out of the catalog but still in `AdvancedSearch` (e.g. `257179`, Detectorists; *2026-12-20*: 6 of 168 sampled series, 0 of 152 movies) | `allVideoInfo`, `videoSeason` and `videoSeasonNumber` answer `400` and `getVideosByIds` skips it, while `transcoddedFiles` still has its files. Its other episodes have no record, so nothing says which file is which: the app says so (`titleIsGone`) and Play still starts the first episode |
 | `transcoddedFiles`: unknown / negative ID | `200`, empty body |
 | `transcoddedFiles`: `0` / `abc` | `400`, empty body |
 | `translationFiles`: unknown ID | `200`, with `defaultImages/loading.gif` placeholders and no `translations` |

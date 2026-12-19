@@ -6,6 +6,7 @@ import '../../app/navigation.dart';
 import '../../app/widgets/context_menu.dart';
 import '../../app/widgets/error_view.dart';
 import '../../core/diagnostics/event_log.dart';
+import '../../core/network/api_exception.dart';
 import '../../data/models/media_item.dart';
 import '../../data/models/playback_models.dart';
 import '../../data/models/playback_request.dart';
@@ -114,11 +115,16 @@ Future<void> playTitle(
         .first;
   } on Object catch (e) {
     if (context.mounted) {
+      final l10n = AppLocalizations.of(context);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(errorMessage(AppLocalizations.of(context), e)),
+            content: Text(
+              e is ApiException && e.isNoRecord
+                  ? l10n.seriesGone
+                  : errorMessage(l10n, e),
+            ),
           ),
         );
     }

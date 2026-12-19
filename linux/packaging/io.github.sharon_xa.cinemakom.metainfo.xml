@@ -89,6 +89,7 @@
         <ul>
           <li>Home shows a line with Update, which opens cinemakom.com. Closing it hides it until the next version.</li>
           <li>Settings, under Help, shows the new version too, and can turn the check off.</li>
+          <li>A series Cinemana no longer lists says so, instead of a vague error.</li>
         </ul>
       </description>
     </release>
