@@ -232,7 +232,7 @@ jobs:
         # at the first that fails, PowerShell wouldn't.
         shell: bash
         run: |
-          for from in v3.0.2 v3.0.1 v3.0.0 v2.0.0; do
+          for from in v3.1.0 v3.0.2 v3.0.1 v3.0.0 v2.0.0; do
             python tool/update_test.py --from "$from" \
               --to "dist/cinemakom-$TAG_NAME-windows-x64-setup.exe" \
               --expect "${{ steps.ver.outputs.name }}" --shots "update-test/$from"

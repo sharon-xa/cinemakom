@@ -83,6 +83,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="3.1.1" date="2026-12-20">
+      <description>
+        <p>Check for updates yourself: Settings, under Help, shows the version you have and checks when you press it.</p>
+      </description>
+    </release>
     <release version="3.1.0" date="2026-12-20">
       <description>
         <p>Cinemakom tells you when a newer version is out.</p>
