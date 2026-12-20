@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cinemakom/core/storage/preferences.dart';
 import 'package:cinemakom/features/settings/widgets/settings_group.dart';
 import 'package:flutter/services.dart';
@@ -16,16 +18,16 @@ void main() {
     expect(find.text('Cinemakom 1.1.0 is out'), findsNothing);
     await tapTab(tester, 'Settings');
     await tester.scrollUntilVisible(
-      find.text('Check for new versions'),
+      find.text('Check every day'),
       200,
       scrollable: pageScroll,
     );
     expect(find.text('New version'), findsOneWidget);
     expect(find.text('1.1.0'), findsOneWidget);
-    await tester.ensureVisible(find.text('Check for new versions'));
+    await tester.ensureVisible(find.text('Check every day'));
     await tester.pumpAndSettle();
     // The row's own element, so the keyboard's focus stays on it.
-    final row = find.widgetWithText(SettingsRow, 'Check for new versions');
+    final row = find.widgetWithText(SettingsRow, 'Check every day');
     final element = tester.element(row);
     await tester.tap(row);
     await tester.pumpAndSettle();
@@ -35,6 +37,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('New version'), findsOneWidget);
     expect(tester.element(row), same(element));
+  });
+
+  testWidgets('Settings says the version installed and checks when pressed', (
+    tester,
+  ) async {
+    var answer = Completer<String?>();
+    await pumpApp(
+      tester,
+      store: MemoryPreferenceStore({
+        PreferenceKeys.language: 'en',
+        PreferenceKeys.checkForUpdates: 0,
+      }),
+      latestTag: () => answer.future,
+    );
+    await tapTab(tester, 'Settings');
+    await tester.scrollUntilVisible(
+      find.text('Check for updates'),
+      200,
+      scrollable: pageScroll,
+    );
+    await tester.ensureVisible(find.text('Check every day'));
+    await tester.pumpAndSettle();
+    expect(find.text('Version 1.0.0'), findsOneWidget);
+
+    Future<void> press(String? tag) async {
+      answer = Completer();
+      await tester.tap(find.text('Check for updates'));
+      await tester.pump();
+      expect(find.text('Checking…'), findsOneWidget);
+      answer.complete(tag);
+      await tester.pumpAndSettle();
+    }
+
+    await press(null);
+    expect(find.text("Couldn't check"), findsOneWidget);
+    await press('v1.0.0');
+    expect(find.text('Up to date'), findsOneWidget);
+    await press('v1.1.0');
+    expect(find.text('New version'), findsOneWidget);
+    expect(find.text('1.1.0'), findsOneWidget);
+    expect(find.text('Check for updates'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Cinemakom 1.0.0'),
+      200,
+      scrollable: pageScroll,
+    );
+    // The daily check is off: Home doesn't bring it up.
+    await tapTab(tester, 'Home');
+    expect(find.textContaining('is out'), findsNothing);
   });
 
   testWidgets('nothing when up to date', (tester) async {

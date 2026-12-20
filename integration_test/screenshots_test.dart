@@ -433,13 +433,26 @@ void main() {
         await tester.tap(_tab(lang == 'en' ? 'Settings' : 'الإعدادات'));
         await _wait(tester, 500);
         await tester.ensureVisible(
-          find.text(
-            lang == 'en'
-                ? 'Check for new versions'
-                : 'التحقق من الإصدارات الجديدة',
-          ),
+          find.text(lang == 'en' ? 'Check every day' : 'التحقق كل يوم'),
         );
         await _shot(tester, 'update-$name-settings-$lang', wait: 1000);
+        // Up to date: the version installed, then a check.
+        await tester.pumpWidget(const SizedBox());
+        await _pump(
+          tester,
+          MemoryPreferenceStore({PreferenceKeys.language: lang}),
+          size,
+          latestTag: 'v1.0.0',
+        );
+        await tester.tap(_tab(lang == 'en' ? 'Settings' : 'الإعدادات'));
+        await _wait(tester, 500);
+        final check = find.text(
+          lang == 'en' ? 'Check for updates' : 'التحقق من التحديثات',
+        );
+        await tester.ensureVisible(check);
+        await _shot(tester, 'version-$name-settings-$lang', wait: 1000);
+        await tester.tap(check);
+        await _shot(tester, 'version-$name-checked-$lang', wait: 1000);
       }
     }
   });

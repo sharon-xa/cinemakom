@@ -9,7 +9,8 @@ import '../../core/storage/preferences.dart';
 import '../settings/report_flow.dart';
 
 // "Cinemakom 3.1.0 is out": the app asks cinemakom.com for the latest version
-// at most once a day, and only says so. It never downloads or installs
+// at most once a day, and when the user presses Check for updates in Settings,
+// and only says so. It never downloads or installs
 // anything. Shared by the phone, desktop and TV UIs.
 
 /// Asks the website for the latest release's tag. Tests override it.
@@ -17,15 +18,24 @@ final latestTagProvider = Provider<Future<String?> Function()>(
   (ref) => AppSite.latestTag,
 );
 
+/// The version installed ("3.1.0"), or `null` while it's not known.
+final installedVersionProvider = Provider<String?>((ref) {
+  final version = ref.watch(bugReportInfoProvider).value?.version;
+  final name = version?.split(' ').first;
+  return name == '?' ? null : name;
+});
+
 /// A newer version than the one installed.
 typedef AppUpdate = ({
   String version,
 
-  /// Home's notice was closed for this version; Settings still shows it.
+  /// Not on Home: its notice was closed for this version, or the daily check
+  /// is off and the user asked in Settings. Settings still shows it.
   bool hidden,
 });
 
-/// The newer version, or `null`: none, not known yet, or the check is off.
+/// The newer version, or `null`: none, not known yet, or the daily check is
+/// off and the user hasn't asked.
 final appUpdateProvider = NotifierProvider<AppUpdateNotifier, AppUpdate?>(
   AppUpdateNotifier.new,
 );
@@ -45,9 +55,7 @@ class AppUpdateNotifier extends Notifier<AppUpdate?> {
   @override
   AppUpdate? build() {
     final on = ref.watch(settingsProvider.select((s) => s.checkForUpdates));
-    _installed = ReleaseVersion.tryParse(
-      ref.watch(bugReportInfoProvider).value?.version.split(' ').first,
-    );
+    _installed = ReleaseVersion.tryParse(ref.watch(installedVersionProvider));
     if (!on || _installed == null) return null;
     // A TV or a computer can keep the app open for days.
     final life = AppLifecycleListener(onResume: () => unawaited(check()));
@@ -67,7 +75,9 @@ class AppUpdateNotifier extends Notifier<AppUpdate?> {
     }
     return (
       version: '$latest',
-      hidden: _store.getString(PreferenceKeys.hiddenVersion) == '$latest',
+      hidden:
+          !ref.read(settingsProvider).checkForUpdates ||
+          _store.getString(PreferenceKeys.hiddenVersion) == '$latest',
     );
   }
 
@@ -81,12 +91,30 @@ class AppUpdateNotifier extends Notifier<AppUpdate?> {
         _within(DateTime.fromMillisecondsSinceEpoch(checked), now, every)) {
       return;
     }
+    final answered = await _ask(now);
+    if (!answered || !ref.mounted) return;
+    if (!ref.read(settingsProvider).checkForUpdates) return;
+    state = _known();
+  }
+
+  /// Asks now, whatever the time and the switch: the user pressed Check for
+  /// updates. `false` without an answer.
+  Future<bool> checkNow() async {
+    if (_installed == null) return false;
+    final answered = await _ask(DateTime.now());
+    if (!answered || !ref.mounted) return false;
+    state = _known();
+    return true;
+  }
+
+  /// Saves the latest version the website says. `false` when it can't be read.
+  Future<bool> _ask(DateTime now) async {
     _tried = now;
     final latest = ReleaseVersion.tryParse(await ref.read(latestTagProvider)());
-    if (!ref.mounted) return;
+    if (!ref.mounted) return false;
     if (latest == null) {
       logEvent('update', "couldn't read the latest version");
-      return;
+      return false;
     }
     logEvent('update', 'latest $latest, installed $_installed');
     await _store.setString(PreferenceKeys.latestVersion, '$latest');
@@ -94,8 +122,7 @@ class AppUpdateNotifier extends Notifier<AppUpdate?> {
       PreferenceKeys.versionCheckedAt,
       now.millisecondsSinceEpoch,
     );
-    if (!ref.mounted || !ref.read(settingsProvider).checkForUpdates) return;
-    state = _known();
+    return true;
   }
 
   /// A time after [now] (the clock was set back) doesn't count.
@@ -112,6 +139,27 @@ class AppUpdateNotifier extends Notifier<AppUpdate?> {
     state = (version: update.version, hidden: true);
     logEvent('update', '${update.version} hidden');
     await _store.setString(PreferenceKeys.hiddenVersion, update.version);
+  }
+}
+
+/// Where Settings' Check for updates is. A newer version it finds is
+/// [appUpdateProvider]'s.
+enum UpdateCheck { idle, checking, latest, failed }
+
+final updateCheckProvider = NotifierProvider<UpdateCheckNotifier, UpdateCheck>(
+  UpdateCheckNotifier.new,
+);
+
+class UpdateCheckNotifier extends Notifier<UpdateCheck> {
+  @override
+  UpdateCheck build() => UpdateCheck.idle;
+
+  Future<void> run() async {
+    if (state == UpdateCheck.checking) return;
+    state = UpdateCheck.checking;
+    final answered = await ref.read(appUpdateProvider.notifier).checkNow();
+    if (!ref.mounted) return;
+    state = answered ? UpdateCheck.latest : UpdateCheck.failed;
   }
 }
 

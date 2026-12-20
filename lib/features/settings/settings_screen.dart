@@ -47,6 +47,8 @@ class SettingsScreen extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
     final glass = ref.watch(liquidGlassProvider);
     final update = ref.watch(appUpdateProvider);
+    final installed = ref.watch(installedVersionProvider);
+    final check = ref.watch(updateCheckProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final gutter = MarqueeSpace.pageGutter(MediaQuery.sizeOf(context).width);
 
@@ -281,15 +283,19 @@ class SettingsScreen extends ConsumerWidget {
             SettingsGroup(
               title: l10n.settingsHelp,
               rows: [
-                // Keyed: it comes and goes, and the rows under it keep the
-                // keyboard's focus.
-                if (update != null)
-                  SettingsRow(
-                    key: const ValueKey('newVersion'),
-                    label: l10n.settingsNewVersion,
-                    value: update.version,
-                    onTap: () => openUpdatePage(context),
-                  ),
+                // One row, so the keyboard's focus stays on it when a check
+                // finds a version.
+                SettingsRow(
+                  label: update == null
+                      ? l10n.settingsCheckNow
+                      : l10n.settingsNewVersion,
+                  value:
+                      update?.version ??
+                      updateCheckLabel(l10n, check, installed),
+                  onTap: () => update == null
+                      ? ref.read(updateCheckProvider.notifier).run()
+                      : openUpdatePage(context),
+                ),
                 SettingsRow(
                   label: l10n.settingsCheckUpdates,
                   value: settings.checkForUpdates
@@ -324,6 +330,7 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: l10n.appTitle,
+                    applicationVersion: installed,
                     applicationIcon: const Padding(
                       padding: EdgeInsets.all(MarqueeSpace.l),
                       child: CinemakomMark(size: 64),
@@ -350,7 +357,7 @@ class SettingsScreen extends ConsumerWidget {
               children: [
                 const CinemakomMark(size: 40, semanticLabel: null),
                 const SizedBox(height: MarqueeSpace.s),
-                Text(l10n.appTitle, style: text.caption),
+                Text(appNameAndVersion(l10n, installed), style: text.caption),
                 const SizedBox(height: MarqueeSpace.xs),
                 // The credit: every title comes from Earthlink's Cinemana.
                 ConstrainedBox(

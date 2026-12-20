@@ -631,7 +631,7 @@ void main() {
       (tester) async {
         final tv = await _openTab(tester, 4);
         await tv.focusLabel('About and licenses');
-        final mark = tester.getRect(find.text('Cinemakom').last);
+        final mark = tester.getRect(find.text('Cinemakom 1.0.0'));
         expect(mark.bottom, lessThanOrEqualTo(540));
         // The credit under the name is on screen too.
         final credit = tester.getRect(
@@ -643,19 +643,19 @@ void main() {
             .firstWhere((s) => s.position.axis == Axis.vertical)
             .position
             .pixels;
-        // Up past Activity log, GitHub, Report a bug and Check for new
-        // versions.
-        for (var i = 0; i < 5; i++) {
+        // Up past Activity log, GitHub, Report a bug, Check every day and
+        // Check for updates.
+        for (var i = 0; i < 6; i++) {
           await tv.up();
         }
         expect(tv.focused, startsWith('Subtitle size'));
         final before = offset();
-        final markBefore = tester.getRect(find.text('Cinemakom').last);
+        final markBefore = tester.getRect(find.text('Cinemakom 1.0.0'));
         await tv.ok();
         await tv.back();
         expect(tv.focused, startsWith('Subtitle size'));
         expect(offset(), before);
-        expect(tester.getRect(find.text('Cinemakom').last), markBefore);
+        expect(tester.getRect(find.text('Cinemakom 1.0.0')), markBefore);
         // Back up from the end: every row shows as it's focused (the ring
         // check in each press), up to the first.
         await tv.up();

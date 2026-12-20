@@ -183,6 +183,20 @@ void main() {
       await _key(tester, along, times: 4);
       await _key(tester, _down, times: 5);
       await _shot(tester, '$l-update-settings', wait: 1000);
+      // Up to date: the version installed, then a check.
+      await tester.pumpWidget(const SizedBox());
+      await _pump(
+        tester,
+        arabic: arabic,
+        overrides: [latestTagProvider.overrideWithValue(() async => 'v1.0.0')],
+      );
+      await _wait(tester, 5000);
+      await _key(tester, _up, times: 2);
+      await _key(tester, along, times: 4);
+      await _key(tester, _down, times: 5);
+      await _shot(tester, '$l-version-settings', wait: 1000);
+      await _key(tester, _ok);
+      await _shot(tester, '$l-version-checked', wait: 1000);
     });
 
     testWidgets('TV screens ($l)', (tester) async {
@@ -229,7 +243,7 @@ void main() {
       await _key(tester, _back);
       // Settings → Help → Activity log, then its QR code (the real server,
       // on this machine's Wi-Fi, closed with the panel).
-      await _key(tester, _down, times: 7);
+      await _key(tester, _down, times: 8);
       await _key(tester, _ok);
       await _shot(tester, '$l-09b-activity-log', wait: 1000);
       await _key(tester, _ok);

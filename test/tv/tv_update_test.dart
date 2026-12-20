@@ -60,14 +60,41 @@ void main() {
     await tv.ok();
     expect(tv.focused, 'New version, 1.1.0');
     await tv.down();
-    expect(tv.focused, 'Check for new versions, On');
+    expect(tv.focused, 'Check every day, On');
     await tv.ok();
     expect(find.text('New version'), findsNothing);
-    expect(tv.focused, 'Check for new versions, Off');
+    expect(tv.focused, 'Check every day, Off');
     await tv.ok();
     expect(find.text('New version'), findsOneWidget);
-    expect(tv.focused, 'Check for new versions, On');
+    expect(tv.focused, 'Check every day, On');
     await tv.up();
     expect(tv.focused, 'New version, 1.1.0');
+  });
+
+  testWidgets('Settings checks when pressed, the focus staying on the row', (
+    tester,
+  ) async {
+    String? tag = 'v1.0.0';
+    await pumpApp(tester, tv: true, latestTag: () async => tag);
+    final tv = TvDriver(tester);
+    await tv.up();
+    for (var i = 0; i < 4; i++) {
+      await tv.right();
+    }
+    await tv.down();
+    for (var i = 0; i < 20 && !tv.focused.startsWith('Check for'); i++) {
+      await tv.down();
+    }
+    expect(tv.focused, 'Check for updates, Version 1.0.0');
+    await tv.ok();
+    expect(tv.focused, 'Check for updates, Up to date');
+    tag = null;
+    await tv.ok();
+    expect(tv.focused, "Check for updates, Couldn't check");
+    tag = 'v1.1.0';
+    await tv.ok();
+    expect(tv.focused, 'New version, 1.1.0');
+    await tv.ok();
+    expect(find.textContaining('cinemakom.com/tv'), findsOneWidget);
   });
 }

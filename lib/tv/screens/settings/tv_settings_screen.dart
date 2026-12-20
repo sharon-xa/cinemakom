@@ -43,6 +43,8 @@ class TvSettingsScreen extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final update = ref.watch(appUpdateProvider);
+    final installed = ref.watch(installedVersionProvider);
+    final check = ref.watch(updateCheckProvider);
 
     Future<void> pick<T>(
       String title,
@@ -156,17 +158,18 @@ class TvSettingsScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 16),
                     _Heading(l10n.settingsHelp),
-                    // Keyed: it comes and goes, and the rows under it keep
-                    // the focus.
-                    if (update != null)
-                      KeyedSubtree(
-                        key: const ValueKey('newVersion'),
-                        child: settingsRow(
-                          l10n.settingsNewVersion,
-                          update.version,
-                          () => showTvUpdatePanel(context, update.version),
-                        ),
-                      ),
+                    // One row, so the focus stays on it when a check finds
+                    // a version.
+                    settingsRow(
+                      update == null
+                          ? l10n.settingsCheckNow
+                          : l10n.settingsNewVersion,
+                      update?.version ??
+                          updateCheckLabel(l10n, check, installed),
+                      () => update == null
+                          ? ref.read(updateCheckProvider.notifier).run()
+                          : showTvUpdatePanel(context, update.version),
+                    ),
                     settingsRow(
                       l10n.settingsCheckUpdates,
                       settings.checkForUpdates
@@ -227,7 +230,7 @@ class TvSettingsScreen extends ConsumerWidget {
                         const CinemakomMark(size: 32, semanticLabel: null),
                         const SizedBox(width: 12),
                         Text(
-                          l10n.appTitle,
+                          appNameAndVersion(l10n, installed),
                           style: MarqueeTvText.of(context).caption,
                         ),
                       ],

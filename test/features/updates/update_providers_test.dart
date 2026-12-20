@@ -111,6 +111,27 @@ void main() {
     expect((await open(installed: '3.1.0')).read(appUpdateProvider), null);
   });
 
+  test(
+    'asked by the user: at once, whatever the time and the switch',
+    () async {
+      final c = await open();
+      expect(asked, 1);
+      tag = 'v3.2.0';
+      expect(await c.read(appUpdateProvider.notifier).checkNow(), true);
+      expect(asked, 2);
+      expect(c.read(appUpdateProvider)?.version, '3.2.0');
+      tag = null;
+      expect(await c.read(appUpdateProvider.notifier).checkNow(), false);
+      expect(c.read(appUpdateProvider)?.version, '3.2.0');
+
+      await c.read(settingsProvider.notifier).setCheckForUpdates(false);
+      tag = 'v3.2.0';
+      expect(await c.read(appUpdateProvider.notifier).checkNow(), true);
+      // Settings has it; Home doesn't bring it up.
+      expect(c.read(appUpdateProvider), (version: '3.2.0', hidden: true));
+    },
+  );
+
   test('off: never asked, nothing said; on again: at once', () async {
     await store.setInt(PreferenceKeys.checkForUpdates, 0);
     final c = await open();
