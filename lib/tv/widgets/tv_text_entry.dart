@@ -8,6 +8,7 @@ import '../../app/theme/marquee_colors.dart';
 import '../focus/tv_back.dart';
 import '../focus/tv_focusable.dart';
 import '../focus/tv_scopes.dart';
+import '../tv_keys.dart';
 import '../../app/theme/marquee_text.dart';
 import '../theme/tv_space.dart';
 import '../theme/tv_text.dart';
@@ -74,6 +75,25 @@ class _TvTextEntryState extends State<TvTextEntry> {
 
   void _start() =>
       widget.systemKeyboard ? _startSystem() : unawaited(_startOurs());
+
+  /// A letter from a real keyboard (USB, Bluetooth) on the box starts typing
+  /// with it.
+  KeyEventResult _onBoxKey(KeyEvent event) {
+    final character = tvTypedCharacter(event);
+    if (character == null || character.trim().isEmpty) {
+      return KeyEventResult.ignored;
+    }
+    if (!_ours && !_editing) {
+      final text = widget.controller.text + character;
+      widget.controller.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+      widget.onChanged?.call(text);
+      _start();
+    }
+    return KeyEventResult.handled;
+  }
 
   Future<void> _startOurs() async {
     if (_ours) return;
@@ -156,6 +176,7 @@ class _TvTextEntryState extends State<TvTextEntry> {
           index: widget.index,
           label: widget.label,
           onSelect: _start,
+          onKey: _onBoxKey,
           // Typing moves focus into the field; the box keeps the ring.
           builder: (context, focused) => TvRing(
             on: focused || _editing || _ours,

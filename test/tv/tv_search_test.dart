@@ -10,6 +10,7 @@ import 'package:cinemakom/tv/screens/details/tv_details_screen.dart';
 import 'package:cinemakom/tv/tv_app.dart';
 import 'package:cinemakom/tv/widgets/tv_keyboard.dart';
 import 'package:cinemakom/tv/widgets/tv_poster_card.dart';
+import 'package:cinemakom/tv/widgets/tv_text_entry.dart';
 
 import '../helpers/app_harness.dart';
 import '../repositories/fake_api_client.dart';
@@ -63,7 +64,10 @@ String? _history(WidgetTester tester) =>
         .getString(PreferenceKeys.searchHistory);
 
 /// The box's text as it's drawn while typing (its spaces can't break).
-Finder _typed(String text) => find.text(text.replaceAll(' ', '\u00A0'));
+Finder _typed(String text) => find.descendant(
+  of: find.byType(TvTextEntry),
+  matching: find.text(text.replaceAll(' ', '\u00A0')),
+);
 
 void main() {
   testWidgets('OK opens our keyboard, never the TV\'s; results follow the '
@@ -223,5 +227,94 @@ void main() {
     expect(tvKeyboardOpen.value, isFalse);
     expect(tester.testTextInput.isVisible, isTrue);
     expect(find.byType(TextField), findsOneWidget);
+  });
+
+  group('a real keyboard', () {
+    Future<void> hand(
+      WidgetTester tester,
+      LogicalKeyboardKey key, [
+      String? character,
+    ]) async {
+      await tester.sendKeyDownEvent(key, character: character);
+      await tester.sendKeyUpEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a letter on the box opens the keyboard with it; Space, '
+        'Backspace and Enter do what they say', (tester) async {
+      final tv = await _search(tester);
+      await hand(tester, LogicalKeyboardKey.space, ' ');
+      expect(tvKeyboardOpen.value, isFalse); // a space starts nothing
+      await hand(tester, LogicalKeyboardKey.keyE, 'e');
+      expect(tvKeyboardOpen.value, isTrue);
+      expect(_typed('e'), findsOneWidget);
+      await hand(tester, LogicalKeyboardKey.keyV, 'v');
+      await hand(tester, LogicalKeyboardKey.space, ' ');
+      await hand(tester, LogicalKeyboardKey.keyX, 'x');
+      expect(_typed('ev x'), findsOneWidget);
+      await hand(tester, LogicalKeyboardKey.backspace);
+      await hand(tester, LogicalKeyboardKey.backspace);
+      await hand(tester, LogicalKeyboardKey.keyE, 'E');
+      expect(_typed('evE'), findsOneWidget);
+      // The focus is still on q: Enter searches, it doesn't type it.
+      expect(tv.focused, 'q');
+      await hand(tester, LogicalKeyboardKey.enter);
+      expect(tvKeyboardOpen.value, isFalse);
+      expect(tv.focused, _box);
+      expect(find.text('evE'), findsOneWidget);
+      expect(_history(tester), contains('evE'));
+    });
+
+    testWidgets('Enter is OK again after an arrow, and for a remote that '
+        'sends it', (tester) async {
+      final tv = await _search(tester);
+      await hand(tester, LogicalKeyboardKey.enter);
+      expect(tvKeyboardOpen.value, isTrue);
+      await hand(tester, LogicalKeyboardKey.enter);
+      expect(_typed('q'), findsOneWidget);
+      await hand(tester, LogicalKeyboardKey.keyA, 'a');
+      await tv.right();
+      await hand(tester, LogicalKeyboardKey.enter);
+      expect(_typed('qaw'), findsOneWidget);
+      expect(tvKeyboardOpen.value, isTrue);
+    });
+
+    testWidgets('Backspace on an empty box closes nothing; held, it deletes '
+        'on; Esc closes', (tester) async {
+      final tv = await _search(tester);
+      await tv.ok();
+      await hand(tester, LogicalKeyboardKey.backspace);
+      expect(tvKeyboardOpen.value, isTrue);
+      for (final c in ['a', 'b', 'c', 'd']) {
+        await hand(tester, LogicalKeyboardKey.keyA, c);
+      }
+      await tv.hold(LogicalKeyboardKey.backspace, repeats: 2);
+      expect(_typed('a'), findsOneWidget);
+      await tv.back();
+      expect(tvKeyboardOpen.value, isFalse);
+      expect(find.text('a'), findsWidgets);
+    });
+
+    testWidgets('Arabic letters; Ctrl with a letter types nothing', (
+      tester,
+    ) async {
+      await _search(tester);
+      await hand(tester, LogicalKeyboardKey.keyF, 'ب');
+      expect(_typed('ب'), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await hand(tester, LogicalKeyboardKey.keyA, 'a');
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(_typed('ب'), findsOneWidget);
+    });
+
+    testWidgets('with the TV\'s keyboard as the default, a letter opens that', (
+      tester,
+    ) async {
+      await _search(tester, system: true);
+      await hand(tester, LogicalKeyboardKey.keyE, 'e');
+      expect(tvKeyboardOpen.value, isFalse);
+      expect(find.widgetWithText(TextField, 'e'), findsOneWidget);
+    });
   });
 }

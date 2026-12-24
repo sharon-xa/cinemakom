@@ -34,6 +34,20 @@ final tvSelectKeys = <LogicalKeyboardKey>{
   LogicalKeyboardKey.gameButtonA,
 };
 
+/// The character a real keyboard (USB, Bluetooth) typed with [event], or null:
+/// for a release, a shortcut, and keys that type nothing.
+String? tvTypedCharacter(KeyEvent event) {
+  if (event is KeyUpEvent) return null;
+  final keys = HardwareKeyboard.instance;
+  if (keys.isControlPressed || keys.isMetaPressed) return null;
+  final character = event.character;
+  if (character == null || character.isEmpty) return null;
+  final code = character.runes.first;
+  // Control characters: Enter, Esc, Backspace, Delete
+  if (code < 0x20 || (code >= 0x7f && code < 0xa0)) return null;
+  return character;
+}
+
 /// Every key the TV app reacts to, bound once here (docs/TV.md §5.2). This
 /// replaces Flutter's defaults entirely, so nothing depends on how a Flutter
 /// version happens to map `select`. The arrows aren't here on purpose: the

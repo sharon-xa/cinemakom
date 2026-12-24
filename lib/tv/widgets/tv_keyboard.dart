@@ -236,10 +236,56 @@ class _TvKeyboardState extends State<_TvKeyboard> {
     widget.onLetters?.call(_letters);
   }
 
+  /// The last thing typed came from a real keyboard. Enter there means
+  /// "search"; pressed as OK it would type the letter in focus.
+  bool _byHand = false;
+
+  /// A real keyboard types too, whatever key has the focus. It gets the
+  /// keys the focused one didn't use: letters, Space, Backspace (which is
+  /// Back elsewhere on TV).
+  KeyEventResult _onRealKey(FocusNode node, KeyEvent event) {
+    if (event.logicalKey == LogicalKeyboardKey.backspace) {
+      if (event is! KeyUpEvent) {
+        _byHand = true;
+        _delete();
+      }
+      return KeyEventResult.handled;
+    }
+    final character = tvTypedCharacter(event);
+    if (character == null) return KeyEventResult.ignored;
+    _byHand = true;
+    _type(character);
+    return KeyEventResult.handled;
+  }
+
+  /// Every key asks this first.
+  KeyEventResult _onAnyKey(KeyEvent event) {
+    final key = event.logicalKey;
+    if (_arrows.contains(key)) {
+      _byHand = false;
+    } else if (_byHand &&
+        (key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter)) {
+      if (event is KeyDownEvent) _close(TvKeyboardClosed.submitted);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  static final _arrows = {
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+  };
+
   /// OK held on delete deletes until it comes up. The release after that
   /// isn't one more press.
   bool _deletingHeld = false;
   KeyEventResult _deleteKey(KeyEvent event) {
+    if (_onAnyKey(event) == KeyEventResult.handled) {
+      return KeyEventResult.handled;
+    }
     if (!tvSelectKeys.contains(event.logicalKey)) return KeyEventResult.ignored;
     switch (event) {
       case KeyDownEvent():
@@ -261,153 +307,167 @@ class _TvKeyboardState extends State<_TvKeyboard> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final rows = _numbers ? tvKeyboardNumbers : _letters.rows;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        TvSpace.safeH,
-        12,
-        TvSpace.safeH,
-        TvSpace.safeV,
-      ),
-      decoration: const BoxDecoration(
-        color: MarqueeColors.booth,
-        border: Border(top: BorderSide(color: MarqueeColors.velvet)),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: TvScreen(
-          builder: (context, _) => Directionality(
-            // Keyboards aren't mirrored: ض is where Q is, in Arabic too, and
-            // so are the arrows between the keys.
-            textDirection: TextDirection.ltr,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TvZone.grid(
-                  order: 0,
-                  columns: tvKeyColumns,
-                  initial: true,
-                  keyline: 0,
-                  child: Column(
-                    children: [
-                      for (var r = 0; r < _rows; r++)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: _gap),
-                          child: SizedBox(
-                            height: TvSpace.minTarget,
-                            child: r >= rows.length
-                                ? null
-                                : Row(
-                                    children: [
-                                      for (var c = 0; c < tvKeyColumns; c++)
-                                        Expanded(
-                                          child: Padding(
-                                            padding: EdgeInsets.only(
-                                              left: c == 0 ? 0 : _gap,
-                                            ),
-                                            child: _Key(
-                                              index: r * tvKeyColumns + c,
-                                              label: rows[r][c],
-                                              letter: true,
-                                              onSelect: () => _type(rows[r][c]),
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _onRealKey,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(
+          TvSpace.safeH,
+          12,
+          TvSpace.safeH,
+          TvSpace.safeV,
+        ),
+        decoration: const BoxDecoration(
+          color: MarqueeColors.booth,
+          border: Border(top: BorderSide(color: MarqueeColors.velvet)),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: TvScreen(
+            builder: (context, _) => Directionality(
+              // Keyboards aren't mirrored: ض is where Q is, in Arabic too, and
+              // so are the arrows between the keys.
+              textDirection: TextDirection.ltr,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TvZone.grid(
+                    order: 0,
+                    columns: tvKeyColumns,
+                    initial: true,
+                    keyline: 0,
+                    child: Column(
+                      children: [
+                        for (var r = 0; r < _rows; r++)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: _gap),
+                            child: SizedBox(
+                              height: TvSpace.minTarget,
+                              child: r >= rows.length
+                                  ? null
+                                  : Row(
+                                      children: [
+                                        for (var c = 0; c < tvKeyColumns; c++)
+                                          Expanded(
+                                            child: Padding(
+                                              padding: EdgeInsets.only(
+                                                left: c == 0 ? 0 : _gap,
+                                              ),
+                                              child: _Key(
+                                                onKey: _onAnyKey,
+                                                index: r * tvKeyColumns + c,
+                                                label: rows[r][c],
+                                                letter: true,
+                                                onSelect: () =>
+                                                    _type(rows[r][c]),
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                    ],
-                                  ),
+                                      ],
+                                    ),
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
-                ),
-                TvZone.row(
-                  order: 1,
-                  // Down always lands on space, with delete beside it.
-                  initialIndex: 3,
-                  remember: false,
-                  keyline: 0,
-                  child: SizedBox(
-                    height: TvSpace.minTarget,
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 72,
-                          child: _Key(
-                            index: 0,
-                            label: _numbers
-                                ? (_letters == TvKeyboardLetters.english
-                                      ? 'abc'
-                                      : 'أبج')
-                                : '123',
-                            onSelect: () =>
-                                setState(() => _numbers = !_numbers),
-                          ),
-                        ),
-                        const SizedBox(width: _gap),
-                        SizedBox(
-                          width: 104,
-                          child: _Key(
-                            index: 1,
-                            // The language it switches to
-                            label: _letters == TvKeyboardLetters.english
-                                ? l10n.languageArabic
-                                : l10n.languageEnglish,
-                            onSelect: _switchLetters,
-                          ),
-                        ),
-                        const SizedBox(width: _gap),
-                        SizedBox(
-                          width: 140,
-                          child: _Key(
-                            index: 2,
-                            label: l10n.tvKeyboardSystem,
-                            onSelect: () =>
-                                _close(TvKeyboardClosed.systemKeyboard),
-                          ),
-                        ),
-                        const SizedBox(width: _gap),
-                        Expanded(
-                          child: _Key(
-                            index: 3,
-                            label: l10n.tvKeySpace,
-                            icon: Icons.space_bar,
-                            onSelect: () => _type(' '),
-                          ),
-                        ),
-                        const SizedBox(width: _gap),
-                        SizedBox(
-                          width: 88,
-                          child: _Key(
-                            index: 4,
-                            label: l10n.tvKeyDelete,
-                            icon: Icons.backspace_outlined,
-                            onSelect: _delete,
-                            onKey: _deleteKey,
-                          ),
-                        ),
-                        const SizedBox(width: _gap),
-                        SizedBox(
-                          width: 88,
-                          child: _Key(
-                            index: 5,
-                            label: l10n.tvKeyClear,
-                            onSelect: () => _set(''),
-                          ),
-                        ),
-                        const SizedBox(width: _gap),
-                        SizedBox(
-                          width: 120,
-                          child: _Key(
-                            index: 6,
-                            label: l10n.navSearch,
-                            primary: true,
-                            onSelect: () => _close(TvKeyboardClosed.submitted),
-                          ),
-                        ),
                       ],
                     ),
                   ),
-                ),
-              ],
+                  TvZone.row(
+                    order: 1,
+                    // Down always lands on space, with delete beside it.
+                    initialIndex: 3,
+                    remember: false,
+                    keyline: 0,
+                    child: SizedBox(
+                      height: TvSpace.minTarget,
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 72,
+                            child: _Key(
+                              onKey: _onAnyKey,
+                              index: 0,
+                              label: _numbers
+                                  ? (_letters == TvKeyboardLetters.english
+                                        ? 'abc'
+                                        : 'أبج')
+                                  : '123',
+                              onSelect: () =>
+                                  setState(() => _numbers = !_numbers),
+                            ),
+                          ),
+                          const SizedBox(width: _gap),
+                          SizedBox(
+                            width: 104,
+                            child: _Key(
+                              onKey: _onAnyKey,
+                              index: 1,
+                              // The language it switches to
+                              label: _letters == TvKeyboardLetters.english
+                                  ? l10n.languageArabic
+                                  : l10n.languageEnglish,
+                              onSelect: _switchLetters,
+                            ),
+                          ),
+                          const SizedBox(width: _gap),
+                          SizedBox(
+                            width: 140,
+                            child: _Key(
+                              onKey: _onAnyKey,
+                              index: 2,
+                              label: l10n.tvKeyboardSystem,
+                              onSelect: () =>
+                                  _close(TvKeyboardClosed.systemKeyboard),
+                            ),
+                          ),
+                          const SizedBox(width: _gap),
+                          Expanded(
+                            child: _Key(
+                              onKey: _onAnyKey,
+                              index: 3,
+                              label: l10n.tvKeySpace,
+                              icon: Icons.space_bar,
+                              onSelect: () => _type(' '),
+                            ),
+                          ),
+                          const SizedBox(width: _gap),
+                          SizedBox(
+                            width: 88,
+                            child: _Key(
+                              index: 4,
+                              label: l10n.tvKeyDelete,
+                              icon: Icons.backspace_outlined,
+                              onSelect: _delete,
+                              onKey: _deleteKey,
+                            ),
+                          ),
+                          const SizedBox(width: _gap),
+                          SizedBox(
+                            width: 88,
+                            child: _Key(
+                              onKey: _onAnyKey,
+                              index: 5,
+                              label: l10n.tvKeyClear,
+                              onSelect: () => _set(''),
+                            ),
+                          ),
+                          const SizedBox(width: _gap),
+                          SizedBox(
+                            width: 120,
+                            child: _Key(
+                              onKey: _onAnyKey,
+                              index: 6,
+                              label: l10n.navSearch,
+                              primary: true,
+                              onSelect: () =>
+                                  _close(TvKeyboardClosed.submitted),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
