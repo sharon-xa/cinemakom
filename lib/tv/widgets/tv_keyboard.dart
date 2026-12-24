@@ -509,6 +509,7 @@ class _Key extends StatelessWidget {
       label: label,
       onSelect: onSelect,
       onKey: onKey,
+      private: true,
       builder: (context, focused) => TvRing(
         on: focused,
         radius: _radius,

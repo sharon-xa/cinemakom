@@ -57,14 +57,12 @@ String keyName(LogicalKeyboardKey key) {
   return label.trim().isEmpty ? 'key 0x${key.keyId.toRadixString(16)}' : label;
 }
 
-/// The label of the focused [TvFocusable] ("'Skip intro'"), or what else
-/// has the focus.
+/// The label of the focused [TvFocusable] ("'Skip intro'"), unless it's
+/// [TvFocusable.private], or what else has the focus.
 String describeTvFocus() {
   final node = FocusManager.instance.primaryFocus;
   if (node == null) return 'nothing';
-  final label = node.context
-      ?.findAncestorWidgetOfExactType<TvFocusable>()
-      ?.label;
-  if (label != null) return "'$label'";
+  final item = node.context?.findAncestorWidgetOfExactType<TvFocusable>();
+  if (item != null) return item.private ? 'a private item' : "'${item.label}'";
   return node.debugLabel ?? node.runtimeType.toString();
 }

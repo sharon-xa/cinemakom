@@ -276,6 +276,7 @@ class _RecentRow extends StatelessWidget {
     return TvFocusable(
       index: index,
       label: query,
+      private: true,
       onSelect: onSelect,
       builder: (context, focused) => TvRing(
         on: focused,
@@ -325,6 +326,7 @@ class _RemoveButton extends StatelessWidget {
   Widget build(BuildContext context) => TvFocusable(
     index: index,
     label: label,
+    private: true, // it names the search
     onSelect: onSelect,
     builder: (context, focused) => TvRing(
       on: focused,

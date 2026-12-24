@@ -28,6 +28,7 @@ class TvFocusable extends StatefulWidget {
     this.onKey,
     this.autofocus = false,
     this.enabled = true,
+    this.private = false,
   });
 
   final int index;
@@ -51,6 +52,10 @@ class TvFocusable extends StatefulWidget {
 
   /// Disabled items stay visible but their zone skips them (R5).
   final bool enabled;
+
+  /// Its [label] is what the user typed, or a letter of it: the activity log
+  /// says only that the focus is on such an item (`describeTvFocus`).
+  final bool private;
 
   static const longPress = Duration(milliseconds: 500);
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:cinemakom/core/diagnostics/event_log.dart';
 import 'package:cinemakom/core/network/api_endpoints.dart';
 import 'package:cinemakom/core/network/api_exception.dart';
 import 'package:cinemakom/core/storage/preferences.dart';
@@ -316,5 +317,40 @@ void main() {
       expect(tvKeyboardOpen.value, isFalse);
       expect(find.widgetWithText(TextField, 'e'), findsOneWidget);
     });
+  });
+
+  testWidgets('the activity log never has what was typed or searched', (
+    tester,
+  ) async {
+    final tv = await _search(tester);
+    await tv.ok();
+    await _type(tv, 'xvz');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyW, character: 'w');
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyW);
+    await _results(tester);
+    await tv.press(LogicalKeyboardKey.enter); // searches: it's by hand
+    expect(_history(tester), contains('xvzw'));
+    // Over the recent searches, each row and its remove button.
+    await tv.ok();
+    await tv.focusLabel('Clear');
+    await tv.ok();
+    await _results(tester);
+    await tv.back();
+    await tv.down();
+    await tv.down();
+    expect(tv.focused, 'xvzw');
+    await tv.right();
+    await tv.left();
+    await tv.ok();
+    final keys = [
+      for (final e in EventLog.instance.recent)
+        if ('$e'.contains('Select') || '$e'.contains('Arrow')) '$e',
+    ];
+    expect(keys, isNotEmpty);
+    expect(keys.where((l) => l.contains('a private item')), isNotEmpty);
+    for (final e in EventLog.instance.recent) {
+      expect('$e', isNot(contains('xv')));
+      expect('$e', isNot(matches(RegExp(r"on '.'"))));
+    }
   });
 }
