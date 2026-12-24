@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/l10n/app_localizations.dart';
 import '../../app/theme/marquee_colors.dart';
+import '../../core/diagnostics/event_log.dart';
 import '../focus/tv_back.dart';
 import '../focus/tv_focusable.dart';
 import '../focus/tv_scopes.dart';
@@ -136,11 +137,20 @@ class _TvTextEntryState extends State<TvTextEntry> {
     return true;
   }
 
-  /// The remote's keys while typing. An open TV keyboard takes them itself,
-  /// so one that gets here means the keyboard is closed: Back closes it
-  /// without telling the app, which left the box typing, and the arrows and
-  /// OK doing nothing (found on the TCL, 2026-12-12). Up and Down leave the
-  /// box, OK opens the keyboard again.
+  /// The TV's keyboard covers part of the screen.
+  bool get _systemKeyboardShown => View.of(context).viewInsets.bottom > 0;
+
+  bool _loggedStray = false;
+
+  /// The remote's keys while typing with the TV's keyboard. Open, it takes
+  /// them itself on most TVs, so one that gets here means it's closed: Back
+  /// closes it without telling the app, which left the box typing, and the
+  /// arrows and OK doing nothing (found on the TCL, 2026-12-12). Up and Down
+  /// leave the box, OK opens the keyboard again.
+  ///
+  /// On some TVs the arrows come here with the keyboard still on screen (a
+  /// Royal RR43000VSH, 2026-12-24): leaving the box then closed it at once.
+  /// They do nothing there; Back leaves.
   KeyEventResult _onFieldKey(FocusNode node, KeyEvent event) {
     final direction = switch (event.logicalKey) {
       LogicalKeyboardKey.arrowUp => TraversalDirection.up,
@@ -148,6 +158,13 @@ class _TvTextEntryState extends State<TvTextEntry> {
       _ => null,
     };
     if (direction != null) {
+      if (_systemKeyboardShown) {
+        if (!_loggedStray) {
+          _loggedStray = true;
+          logEvent('key', "the arrows don't reach the TV's keyboard");
+        }
+        return KeyEventResult.handled;
+      }
       if (event is KeyDownEvent && _stop()) {
         TvZoneScope.maybeOf(context)?.move(widget.index, direction);
       }

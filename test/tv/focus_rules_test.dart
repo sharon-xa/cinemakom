@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:cinemakom/core/diagnostics/event_log.dart';
 import 'package:cinemakom/tv/focus/tv_focusable.dart';
 
 import 'demo_screen.dart';
@@ -221,6 +222,36 @@ void main() {
     await tv.down(); // nothing under the box: it keeps the focus
     expect(tv.focused, 'Search');
     expect(find.byType(EditableText), findsNothing);
+  });
+
+  // On a Royal TV the arrows reach the app while the TV's keyboard is on
+  // screen: Down left the box, which closed it (2026-12-24).
+  testWidgets('R8: the TV keyboard on screen: a stray arrow leaves nothing; '
+      'Back does, and so do the arrows once it has closed', (tester) async {
+    final tv = await _pump(tester);
+    addTearDown(tester.view.resetViewInsets);
+    await tv.focusLabel('Remove Row D');
+    await tv.down();
+    await tv.ok();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 400);
+    await tester.pumpAndSettle();
+    await tv.down();
+    await tv.up();
+    await tv.hold(LogicalKeyboardKey.arrowDown);
+    expect(find.byType(EditableText), findsOneWidget);
+    expect(tv.focused, startsWith('not a TV item'));
+    final log = EventLog.instance.recent.map((e) => '$e');
+    expect(
+      log.where((l) => l.contains("don't reach the TV's keyboard")),
+      hasLength(1),
+    );
+    await tv.back();
+    expect(tv.focused, 'Search');
+    await tv.ok();
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    await tv.up();
+    expect(tv.focused, 'Remove Row D');
   });
 
   testWidgets('R10: rows scroll the focused card to the keyline; a held '
