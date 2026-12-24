@@ -108,6 +108,9 @@ Future<void> _pump(
     ..physicalSize = const Size(960, 540) * 2
     ..devicePixelRatio = 2;
   addTearDown(tester.view.reset);
+  // A TV's text size, whatever this desktop's is.
+  tester.platformDispatcher.textScaleFactorTestValue = 1;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
     ProviderScope(
       retry: noRetry,
@@ -155,7 +158,11 @@ void _push(WidgetTester tester, String location, {Object? extra}) =>
         .push(location, extra: extra);
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // Every frame drawn. By default this binding builds only the pumped ones
+  // but still runs the others' callbacks: the focus watchdog (R7) counted
+  // its frames before a panel was built, and reported focus as lost.
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized().framePolicy =
+      LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
   MediaKit.ensureInitialized();
   // Flutter's screenshots can't see the video layer: the texture instead.
   MediaKitEngine.videoLayerAllowed = false;
@@ -181,7 +188,7 @@ void main() {
       await _key(tester, _back);
       await _key(tester, _up, times: 2);
       await _key(tester, along, times: 4);
-      await _key(tester, _down, times: 5);
+      await _key(tester, _down, times: 6);
       await _shot(tester, '$l-update-settings', wait: 1000);
       // Up to date: the version installed, then a check.
       await tester.pumpWidget(const SizedBox());
@@ -193,10 +200,40 @@ void main() {
       await _wait(tester, 5000);
       await _key(tester, _up, times: 2);
       await _key(tester, along, times: 4);
-      await _key(tester, _down, times: 5);
+      await _key(tester, _down, times: 6);
       await _shot(tester, '$l-version-settings', wait: 1000);
       await _key(tester, _ok);
       await _shot(tester, '$l-version-checked', wait: 1000);
+    });
+
+    // Our keyboard over Search, with real results, and its setting.
+    testWidgets('TV keyboard ($l)', (tester) async {
+      await _pump(tester, arabic: arabic);
+      await _wait(tester, 4000);
+      await _key(tester, _up, times: 2);
+      await _key(tester, along);
+      await _key(tester, _down);
+      await _key(tester, _ok);
+      await _shot(tester, '$l-keyboard', wait: 1000);
+      final tv = TvDriver(tester, checkRings: false);
+      for (final c in (arabic ? 'باتمان' : 'batman').split('')) {
+        await tv.focusLabel(c);
+        await _key(tester, _ok);
+      }
+      await _shot(tester, '$l-keyboard-results', wait: 5000);
+      await tv.focusLabel('123');
+      await _key(tester, _ok);
+      await _shot(tester, '$l-keyboard-123', wait: 500);
+      await _key(tester, _right);
+      await _key(tester, _ok); // the other language's letters
+      await _shot(tester, '$l-keyboard-other', wait: 500);
+      await _key(tester, _back);
+      await _shot(tester, '$l-keyboard-closed', wait: 1000);
+      await _key(tester, _up);
+      await _key(tester, along, times: 3);
+      await _key(tester, _down, times: 2);
+      await _key(tester, _ok);
+      await _shot(tester, '$l-keyboard-setting', wait: 1000);
     });
 
     testWidgets('TV screens ($l)', (tester) async {

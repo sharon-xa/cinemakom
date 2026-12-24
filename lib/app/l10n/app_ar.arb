@@ -381,9 +381,9 @@
   "seriesGone": "لم يعد سينمانا يعرض هذا المسلسل، لذلك لا يمكن عرض حلقاته.",
   "settingsTvKeyboard": "لوحة مفاتيح البحث",
   "tvKeyboardOurs": "سينماكم",
-  "tvKeyboardOursDetail": "تعمل مع كل أجهزة التحكم",
+  "tvKeyboardOursDetail": "تعمل بجهاز التحكم",
   "tvKeyboardSystem": "لوحة التلفاز",
-  "tvKeyboardSystemDetail": "فيها كتابة بالصوت، لكن جهاز التحكم لا يتحرك عليها في بعض التلفازات",
+  "tvKeyboardSystemDetail": "للكتابة بالصوت",
   "tvKeySpace": "مسافة",
   "tvKeyDelete": "حذف حرف",
   "tvKeyClear": "مسح"
