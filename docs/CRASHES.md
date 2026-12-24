@@ -1,6 +1,6 @@
 # Crash reports
 
-**Status: a plan (2026-12-24), its four decisions made by the owner the same day (§2). Nothing is built, no account exists, nothing is sent.**
+**Status: a plan (2026-12-24), its four decisions made by the owner the same day (§2). The trial (C1) ran the same day on emulators and passed, with two checks left for real devices (§6.1). Nothing is built in the app, no account exists, nothing is sent.**
 
 Why: a user's app closed 2–3 seconds after opening and we never learned the cause. We had no device, no Android version and no log. The people who use the app can't help us look, so the app has to tell us itself, with at most one tap from them.
 
@@ -54,7 +54,7 @@ Why: a user's app closed 2–3 seconds after opening and we never learned the ca
 | Grouping, counts, readable traces | ✅ | ✅ | ❌ we write them |
 | Alert on a new crash | ✅ email | ✅ | we write it (Cloudflare can email the owner's verified address) |
 | Free limit | 5,000 errors a month, 1 user, 30 days | no charge, 90 days | 100,000 requests a day, 10 ms CPU each |
-| Added to the APK | about 0.9 MB (arm64) or 0.6 MB (32-bit) of native code, plus Java code; total measured in C1 | not measured | smallest |
+| Added to the APK | +2.1 MB (arm64), +1.9 MB (32-bit), measured in C1 | not measured | smallest |
 | Privacy | our relay removes the IP address and all other fields | goes straight to Google, with an installation ID | nothing leaves our account |
 | Spam | the relay stops it | Google's | we write it |
 | Upkeep | SDK updates and a small Worker | SDK updates | everything |
@@ -78,7 +78,7 @@ The app contains only a public address and a meaningless key. The real key is a 
 
 **Steps** are one line each: `process`, `providers`, `sentry`, `activity`, `engine`, `plugins`, `dart`, `platform`, `dirs`, `run`, `first-frame`, `settings`, `database`, `downloads`, `home`, `healthy`. They're written without forcing the disk, so they survive the app dying (not a power cut) and cost next to nothing.
 
-**A normal start may get at most 50 ms slower**, measured on the phone and the TV. Only after a crash very early in a start does Sentry hold the next one, up to 5 s, to send the report.
+**A normal start may get at most 50 ms slower**, measured on the phone and the TV. Only after a crash within 2 s of Sentry's own start does Sentry hold the next one, up to 5 s, to send the report. A crash 2–3 s in usually misses that wait, so the report has to leave in the background; in the trial it did, within about half a second.
 
 ### 5.2 The recovery screen
 - **A bad start** is a crash, native crash, ANR or failed initialization **within 30 s of opening**. Closing the app, or a kill we can't explain, never counts.
@@ -130,7 +130,7 @@ Sentry emails the owner when a **new** crash appears or a fixed one comes back, 
 Each step has its own tests and commit. Nothing is pushed or released without the owner.
 
 - [ ] **C0 Decisions** (§2, made 2026-12-24), and the Sentry account (the owner; not made yet).
-- [ ] **C1 Trial, thrown away afterwards.** Sentry in a test build. Go on only if: native crashes are caught on Android 7, 9, 11 and 14; the app's own filter also applies to native crashes; crash handling doesn't disturb Dart, ExoPlayer or mpv; the size and start-up time fit (**at most +2.5 MB, +50 ms**). *If it fails, we return to decision 1.*
+- [ ] **C1 Trial, thrown away afterwards.** *Passed on emulators 2026-12-24 (§6.1); left: start-up time and playback on a real phone and TV.* Sentry in a test build. Go on only if: native crashes are caught on Android 7, 9, 11 and 14; the app's own filter also applies to native crashes; crash handling doesn't disturb Dart, ExoPlayer or mpv; the size and start-up time fit (**at most +2.5 MB, +50 ms**). *If it fails, we return to decision 1.*
 - [ ] **C2 The start record.** `CinemakomApplication`, the steps, the first Java handler, Dart's `main()` guarded from its first line. *Test:* throw at each step; the next start reads the right one.
 - [ ] **C3 Catching.** Sentry started natively and joined by Dart; `ApplicationExitInfo`, older records included. *Test:* a crash in an old build, then an update over it: is the record still readable?
 - [ ] **C4 Privacy and limits.** The allowed list, fixed-word events, limits, the off switch. *Test:* reports built from data full of fake titles, searches, paths, tokens and IDs contain none of them.
@@ -141,6 +141,35 @@ Each step has its own tests and commit. Nothing is pushed or released without th
 - [ ] **C9 Texts.** AGENTS.md, README, the app's strings in both languages, code comments, the release notes; the website in its own repo.
 - [ ] **C10 Linux and Windows:** catching, the recovery screen, symbols, the same proof. *This doesn't hold up an Android release.*
 - [ ] **C11 A real TV**, last: the 32-bit release APK on the TCL. Every crash in §7, recovery with the remote, start-up time, and `tool/tv_cadence.sh` for smooth 4K. Together with the TV keyboard checks already waiting.
+
+### 6.1 What the trial showed (C1, 2026-12-24)
+
+Sentry 10.10.0 for Flutter (its Android SDK 8.69.1) in a copy of the app: release build, R8, x86-64 emulators, a stand-in server on this PC. The copy and the emulators are in `~/.cache/cinemakom-crash-trial`.
+
+| | Android 7 | 9 | 11 | 14 |
+|---|---|---|---|---|
+| Kotlin exception | ✅ | ✅ | ✅ | ✅ |
+| Native: a signal, a bad pointer in Dart, a crash inside libmpv | ✅ | ✅ | ✅ | ✅ all threads |
+| Uncaught Dart error | ✅ | ✅ | ✅ | ✅ |
+| ANR | ✅ | ✅ | ✅ | ✅ |
+| Crash 2 s after every start, 3 times, no tap | ✅ | ✅ | ✅ | ✅ |
+
+- **Reports leave early:** Kotlin crashes usually before the app is gone, native ones within about 0.5 s of the next start.
+- **The app's filter applies to every kind**, native included. No fake title got through.
+- **No network:** a Kotlin and a native crash waited on the device and arrived later (Android 11).
+- **Readable:** the release's symbols matched by build ID and gave our Dart function names. libmpv gave only its public function name.
+- **20,000 handled Java errors** made no false report.
+- **Size:** +2.1 MB arm64, +1.9 MB 32-bit (limit 2.5).
+- **Start:** +21 ms (780 → 801 ms, median of 15, Android 11 on this PC). Sentry's own start took 35 ms (median) on the main thread; the runs vary by more than the difference, so read it as roughly 20–35 ms. **A TV is much slower, so it may go over the 50 ms limit there.** If so, C3 starts Sentry off the main thread, with our small handler covering the gap.
+
+What the later steps must do because of it:
+1. **C4:** clear the installation ID in `contexts.device.id` too, not only the user. On Dart reports it's in the `unknown` map.
+2. **C3:** `installErrorCapture` replaces `PlatformDispatcher.onError` without calling the one before it. Uncaught Dart errors would never reach Sentry; it must call it.
+3. **C6:** the relay must never answer with an error for a report we want: on any answer of 400 or more the SDK deletes the report. It accepts, and keeps reports itself while Sentry is down.
+4. **C6:** the same Kotlin crash can arrive twice, with one `event_id`. The relay drops the second.
+5. **C3:** ANRs before Android 11 are seen only while the system shows its "isn't responding" dialog.
+
+Not covered: ARM, a real TV, playback (emulators draw no video), Android 12 and 13, Linux and Windows.
 
 ## 7. The proof
 
@@ -174,10 +203,8 @@ Not a crash, but found on the way: on Android the app loads mpv at every start w
 ## 9. Not proved yet
 
 - Real Sentry reports from Earthlink (we only checked that the servers answer), and from mobile networks.
-- The total size and start-up cost; only the native libraries were measured, from Sentry's published files.
-- The app's filter on native crashes. The relay is the second barrier if it doesn't apply.
+- The start-up cost on a phone and a TV, and that playback isn't disturbed (§6.1).
 - Whether Cloudflare's built-in rate limiter works on the free plan: its docs don't say. If not, the relay counts in its database.
-- What happens when Sentry or the relay answers "too many": the SDK may drop that report instead of keeping it.
 
 ## 10. Sources (read 2026-12-24)
 
