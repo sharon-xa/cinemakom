@@ -17,6 +17,7 @@ void main() {
       // Downloads show in the gallery until the user hides them.
       expect(settings.downloadsInGallery, DownloadsInGallery.show);
       expect(settings.downloadConnections, DownloadConnections.standard);
+      expect(settings.tvKeyboard, TvKeyboardChoice.cinemakom);
     });
 
     test('every download speed stays in ranges, at most 6; 4 by default', () {
@@ -36,10 +37,12 @@ void main() {
           PreferenceKeys.screenRotation: 'portrait',
           PreferenceKeys.downloadsInGallery: 'hide',
           PreferenceKeys.downloadConnections: 'fast',
+          PreferenceKeys.tvKeyboard: 'system',
         }),
       );
       expect(settings.downloadsInGallery, DownloadsInGallery.hide);
       expect(settings.downloadConnections, DownloadConnections.fast);
+      expect(settings.tvKeyboard, TvKeyboardChoice.system);
       expect(settings.language, AppLanguage.arabic);
       expect(settings.defaultQuality, PreferredQuality.p1080);
       expect(settings.defaultSubtitle, SubtitlePreference.off);
@@ -57,6 +60,7 @@ void main() {
           PreferenceKeys.screenRotation: 'sideways',
           PreferenceKeys.downloadsInGallery: true,
           PreferenceKeys.downloadConnections: 8,
+          PreferenceKeys.tvKeyboard: 'gboard',
         }),
       );
       expect(settings, const AppSettings());
@@ -86,6 +90,7 @@ void main() {
       await notifier.setScreenRotation(ScreenRotation.portrait);
       await notifier.setDownloadsInGallery(DownloadsInGallery.hide);
       await notifier.setDownloadConnections(DownloadConnections.light);
+      await notifier.setTvKeyboard(TvKeyboardChoice.system);
 
       expect(
         container.read(settingsProvider),
@@ -97,6 +102,7 @@ void main() {
           screenRotation: ScreenRotation.portrait,
           downloadsInGallery: DownloadsInGallery.hide,
           downloadConnections: DownloadConnections.light,
+          tvKeyboard: TvKeyboardChoice.system,
         ),
       );
       expect(store.values, {
@@ -107,6 +113,7 @@ void main() {
         PreferenceKeys.screenRotation: 'portrait',
         PreferenceKeys.downloadsInGallery: 'hide',
         PreferenceKeys.downloadConnections: 'light',
+        PreferenceKeys.tvKeyboard: 'system',
       });
       // A restart reads back the same settings.
       expect(readSettings(store), container.read(settingsProvider));

@@ -1527,5 +1527,21 @@
   "titleGone": "Cinemana no longer lists this title, so it may not play.",
   "@titleGone": {"description": "Details of a movie that search still shows but whose record Cinemana removed. Play is still offered"},
   "seriesGone": "Cinemana no longer lists this series, so its episodes can't be shown.",
-  "@seriesGone": {"description": "Details of a series that search still shows but whose record and episode list Cinemana removed. Play may still start its first episode"}
+  "@seriesGone": {"description": "Details of a series that search still shows but whose record and episode list Cinemana removed. Play may still start its first episode"},
+  "settingsTvKeyboard": "Search keyboard",
+  "@settingsTvKeyboard": {"description": "TV Settings: which on-screen keyboard Search opens"},
+  "tvKeyboardOurs": "Cinemakom",
+  "@tvKeyboardOurs": {"description": "TV Settings, Search keyboard: the app's own on-screen keyboard"},
+  "tvKeyboardOursDetail": "Works with every remote",
+  "@tvKeyboardOursDetail": {"description": "Under the app's own keyboard in the panel"},
+  "tvKeyboardSystem": "TV keyboard",
+  "@tvKeyboardSystem": {"description": "The TV's own on-screen keyboard: in Settings, and a key on the app's keyboard that opens it"},
+  "tvKeyboardSystemDetail": "Has voice typing, but the remote can't move on it on some TVs",
+  "@tvKeyboardSystemDetail": {"description": "Under the TV's own keyboard in the panel"},
+  "tvKeySpace": "Space",
+  "@tvKeySpace": {"description": "TV on-screen keyboard: the space key"},
+  "tvKeyDelete": "Delete letter",
+  "@tvKeyDelete": {"description": "TV on-screen keyboard: the backspace key's accessible name (it shows an icon)"},
+  "tvKeyClear": "Clear",
+  "@tvKeyClear": {"description": "TV on-screen keyboard: empties the box"}
 }

@@ -27,7 +27,7 @@ import '../../widgets/tv_shelf.dart';
 import '../../widgets/tv_update.dart';
 
 /// Settings on TV (docs/TV.md §7.8, the TV Settings design): one column of
-/// rows in groups (App: Language; Playback: Default quality, Default
+/// rows in groups (App: Language, Search keyboard; Playback: Default quality, Default
 /// subtitles, Subtitle size; Help: Report a bug and GitHub, which show QR
 /// codes to scan with a phone, then Licenses), zone 0, then the mark, the
 /// app's name and the credit to Earthlink. OK opens a panel on
@@ -113,6 +113,27 @@ class TvSettingsScreen extends ConsumerWidget {
                         ],
                         language,
                         notifier.setLanguage,
+                      ),
+                    ),
+                    settingsRow(
+                      l10n.settingsTvKeyboard,
+                      tvKeyboardLabel(l10n, settings.tvKeyboard),
+                      () => pick(
+                        l10n.settingsTvKeyboard,
+                        [
+                          TvChoice(
+                            TvKeyboardChoice.cinemakom,
+                            l10n.tvKeyboardOurs,
+                            detail: l10n.tvKeyboardOursDetail,
+                          ),
+                          TvChoice(
+                            TvKeyboardChoice.system,
+                            l10n.tvKeyboardSystem,
+                            detail: l10n.tvKeyboardSystemDetail,
+                          ),
+                        ],
+                        settings.tvKeyboard,
+                        notifier.setTvKeyboard,
                       ),
                     ),
                     const SizedBox(height: 16),

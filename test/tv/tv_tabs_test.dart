@@ -616,8 +616,27 @@ void main() {
       );
     });
 
+    testWidgets('Search keyboard: ours by default, the choice is saved', (
+      tester,
+    ) async {
+      final tv = await _openTab(tester, 4);
+      await tv.down();
+      expect(tv.focused, 'Search keyboard, Cinemakom');
+      await tv.ok();
+      expect(tv.focused, startsWith('Cinemakom'));
+      await tv.down();
+      expect(tv.focused, startsWith('TV keyboard'));
+      await tv.ok();
+      expect(tv.focused, 'Search keyboard, TV keyboard');
+      final store = ProviderScope.containerOf(
+        tester.element(find.byType(TvApp)),
+      ).read(preferenceStoreProvider).requireValue;
+      expect(store.getString(PreferenceKeys.tvKeyboard), 'system');
+    });
+
     testWidgets('a value panel opens on the current choice', (tester) async {
       final tv = await _openTab(tester, 4);
+      await tv.down();
       await tv.down();
       expect(tv.focused, startsWith('Default quality'));
       await tv.ok();
@@ -658,6 +677,7 @@ void main() {
         expect(tester.getRect(find.text('Cinemakom 1.0.0')), markBefore);
         // Back up from the end: every row shows as it's focused (the ring
         // check in each press), up to the first.
+        await tv.up();
         await tv.up();
         await tv.up();
         await tv.up();

@@ -23,6 +23,12 @@ String subtitleSizeLabel(AppLocalizations l10n, SubtitleSize s) => switch (s) {
   SubtitleSize.large => l10n.subtitleSizeLarge,
 };
 
+String tvKeyboardLabel(AppLocalizations l10n, TvKeyboardChoice k) =>
+    switch (k) {
+      TvKeyboardChoice.cinemakom => l10n.tvKeyboardOurs,
+      TvKeyboardChoice.system => l10n.tvKeyboardSystem,
+    };
+
 String rotationLabel(AppLocalizations l10n, ScreenRotation r) => switch (r) {
   ScreenRotation.portrait => l10n.rotationPortrait,
   ScreenRotation.auto => l10n.rotationAuto,
