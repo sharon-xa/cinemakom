@@ -104,6 +104,10 @@ jobs:
             cp "build/app/outputs/flutter-apk/app-${abi}-release.apk" \
               "dist/cinemakom-${TAG_NAME}-android-${abi}.apk"
           done
+      - name: Check the version codes
+        # The same in every APK and above every older release's, or people
+        # can't update or change APK without uninstalling.
+        run: tool/check_version_codes.sh dist/*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: release-android
