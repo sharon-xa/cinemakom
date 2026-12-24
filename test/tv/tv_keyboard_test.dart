@@ -315,6 +315,15 @@ void main() {
     }
   });
 
+  testWidgets('taken away without closing, it no longer counts as open', (
+    tester,
+  ) async {
+    await _open(tester);
+    expect(tvKeyboardOpen.value, isTrue);
+    await tester.pumpWidget(const SizedBox());
+    expect(tvKeyboardOpen.value, isFalse);
+  });
+
   testWidgets('Search pressed twice at once closes only the keyboard', (
     tester,
   ) async {

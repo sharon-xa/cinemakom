@@ -272,6 +272,7 @@ class DemoScreenState extends State<DemoScreen> {
                     index: 0,
                     controller: search,
                     label: 'Search',
+                    systemKeyboard: true,
                   ),
                 ),
               ),

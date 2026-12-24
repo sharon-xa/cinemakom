@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,10 +12,12 @@ import '../../app/theme/marquee_text.dart';
 import '../theme/tv_space.dart';
 import '../theme/tv_text.dart';
 import 'tv_focus_look.dart';
+import 'tv_keyboard.dart';
 
 /// A text field the remote can't fall into (docs/TV.md R8): moving through
-/// the screen focuses a button that looks like the field. OK opens the
-/// keyboard; Done or Back closes it and gives the arrows back to the zones.
+/// the screen focuses a button that looks like the field. OK opens our
+/// keyboard ([showTvKeyboard]), or the TV's own with [systemKeyboard]; its
+/// Search key or Back closes it and gives the arrows back to the zones.
 /// Item [index] of its zone.
 class TvTextEntry extends StatefulWidget {
   const TvTextEntry({
@@ -24,6 +28,7 @@ class TvTextEntry extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.textInputAction = TextInputAction.search,
+    this.systemKeyboard = false,
   });
 
   final int index;
@@ -35,6 +40,9 @@ class TvTextEntry extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
   final TextInputAction textInputAction;
 
+  /// Opens the TV's keyboard, not ours (Settings → Search keyboard).
+  final bool systemKeyboard;
+
   @override
   State<TvTextEntry> createState() => _TvTextEntryState();
 }
@@ -45,7 +53,15 @@ class _TvTextEntryState extends State<TvTextEntry> {
     onKeyEvent: _onFieldKey,
   );
   final _button = GlobalKey();
+
+  /// Typing with the TV's keyboard: the field is there and has the focus.
   bool _editing = false;
+
+  /// Our keyboard is open. There's no field: it writes to the controller.
+  bool _ours = false;
+
+  /// The letters our keyboard showed last; the app's language at first.
+  TvKeyboardLetters? _letters;
 
   /// The search box design: a 56 dp pill.
   static const double height = 56;
@@ -56,7 +72,35 @@ class _TvTextEntryState extends State<TvTextEntry> {
     super.dispose();
   }
 
-  void _start() {
+  void _start() =>
+      widget.systemKeyboard ? _startSystem() : unawaited(_startOurs());
+
+  Future<void> _startOurs() async {
+    if (_ours) return;
+    setState(() => _ours = true);
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final closed = await showTvKeyboard(
+      context,
+      controller: widget.controller,
+      letters:
+          _letters ??
+          (arabic ? TvKeyboardLetters.arabic : TvKeyboardLetters.english),
+      onChanged: widget.onChanged,
+      onLetters: (letters) => _letters = letters,
+    );
+    if (!mounted) return;
+    setState(() => _ours = false);
+    switch (closed) {
+      case TvKeyboardClosed.submitted:
+        widget.onSubmitted?.call(widget.controller.text);
+      case TvKeyboardClosed.systemKeyboard:
+        _startSystem();
+      case TvKeyboardClosed.back:
+        break;
+    }
+  }
+
+  void _startSystem() {
     setState(() => _editing = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _field.requestFocus();
@@ -104,7 +148,6 @@ class _TvTextEntryState extends State<TvTextEntry> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final text = MarqueeTvText.of(context);
-    final value = widget.controller.text;
     // The button stays in the tree while typing, so its zone keeps the item
     // and focus comes back to it.
     return Stack(
@@ -115,7 +158,7 @@ class _TvTextEntryState extends State<TvTextEntry> {
           onSelect: _start,
           // Typing moves focus into the field; the box keeps the ring.
           builder: (context, focused) => TvRing(
-            on: focused || _editing,
+            on: focused || _editing || _ours,
             radius: TvRing.pill,
             gap: TvFocusStyle.buttonGap,
             child: Container(
@@ -124,7 +167,7 @@ class _TvTextEntryState extends State<TvTextEntry> {
               padding: const EdgeInsetsDirectional.symmetric(horizontal: 22),
               alignment: AlignmentDirectional.centerStart,
               decoration: ShapeDecoration(
-                color: focused || _editing
+                color: focused || _editing || _ours
                     ? MarqueeColors.boothRaised
                     : MarqueeColors.booth,
                 shape: const StadiumBorder(
@@ -143,15 +186,12 @@ class _TvTextEntryState extends State<TvTextEntry> {
                   Expanded(
                     child: _editing
                         ? const SizedBox.shrink()
-                        : Text(
-                            value.isEmpty ? widget.label : value,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.body.copyWith(
-                              height: 1.2,
-                              color: value.isEmpty
-                                  ? MarqueeColors.dust
-                                  : MarqueeColors.cream,
+                        : ListenableBuilder(
+                            listenable: widget.controller,
+                            builder: (context, _) => _BoxText(
+                              value: widget.controller.text,
+                              hint: widget.label,
+                              typing: _ours,
                             ),
                           ),
                   ),
@@ -202,6 +242,89 @@ class _TvTextEntryState extends State<TvTextEntry> {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The box's text: the hint while it's empty. While our keyboard is
+/// [typing], a cursor stands after the last letter, and a text longer than
+/// the box shows its end (where the typing is) instead of its start.
+class _BoxText extends StatelessWidget {
+  const _BoxText({
+    required this.value,
+    required this.hint,
+    required this.typing,
+  });
+
+  final String value;
+  final String hint;
+  final bool typing;
+
+  /// The first letter that has a direction gives the text its own.
+  static final _firstLetter = RegExp(r'\p{L}', unicode: true);
+  static final _arabic = RegExp(r'\p{Script=Arabic}', unicode: true);
+
+  @override
+  Widget build(BuildContext context) {
+    final style = MarqueeTvText.of(context).body.copyWith(
+      height: 1.2,
+      color: value.isEmpty ? MarqueeColors.dust : MarqueeColors.cream,
+    );
+    if (!typing) {
+      return Text(
+        value.isEmpty ? hint : value,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+    }
+    final ambient = Directionality.of(context);
+    final letter = _firstLetter.stringMatch(value);
+    final direction = letter == null
+        ? ambient
+        : _arabic.hasMatch(letter)
+        ? TextDirection.rtl
+        : TextDirection.ltr;
+    const cursor = SizedBox(
+      width: 2,
+      height: 22,
+      child: ColoredBox(color: MarqueeColors.bulb),
+    );
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        // Resting on the end of the text, whichever side that is.
+        reverse: direction == ambient,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: box.maxWidth),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Row(
+              textDirection: direction,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (value.isEmpty) ...[
+                  cursor,
+                  const SizedBox(width: 4),
+                  Text(hint, maxLines: 1, style: style),
+                ] else ...[
+                  // Its spaces too: a space just typed moves the cursor.
+                  Text(
+                    value.replaceAll(' ', '\u00A0'),
+                    maxLines: 1,
+                    softWrap: false,
+                    textDirection: direction,
+                    style: style,
+                  ),
+                  const SizedBox(width: 2),
+                  cursor,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

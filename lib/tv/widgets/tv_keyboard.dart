@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -67,20 +68,14 @@ Future<TvKeyboardClosed> showTvKeyboard(
 }) async {
   final opener = FocusManager.instance.primaryFocus;
   final page = TvPageScope.maybeOf(context);
-  tvKeyboardOpen.value = true;
-  final TvKeyboardClosed? closed;
-  try {
-    closed = await Navigator.of(context, rootNavigator: true).push(
-      _TvKeyboardRoute(
-        field: controller,
-        letters: letters,
-        onChanged: onChanged,
-        onLetters: onLetters,
-      ),
-    );
-  } finally {
-    tvKeyboardOpen.value = false;
-  }
+  final closed = await Navigator.of(context, rootNavigator: true).push(
+    _TvKeyboardRoute(
+      field: controller,
+      letters: letters,
+      onChanged: onChanged,
+      onLetters: onLetters,
+    ),
+  );
   if (opener != null &&
       (opener.context?.mounted ?? false) &&
       opener.canRequestFocus) {
@@ -104,6 +99,34 @@ class _TvKeyboardRoute extends PopupRoute<TvKeyboardClosed> {
   final TvKeyboardLetters letters;
   final ValueChanged<String>? onChanged;
   final ValueChanged<TvKeyboardLetters>? onLetters;
+
+  // [tvKeyboardOpen] follows the route itself, so however it goes (closed,
+  // or taken away with the page under it) the tab bar comes back.
+  bool _popped = false;
+
+  @override
+  void install() {
+    super.install();
+    tvKeyboardOpen.value = true;
+  }
+
+  @override
+  bool didPop(TvKeyboardClosed? result) {
+    _popped = true;
+    tvKeyboardOpen.value = false;
+    return super.didPop(result);
+  }
+
+  @override
+  void dispose() {
+    // Not now: the tree can't rebuild while it's being taken down.
+    if (tvKeyboardOpen.value && !_popped) {
+      SchedulerBinding.instance.addPostFrameCallback(
+        (_) => tvKeyboardOpen.value = false,
+      );
+    }
+    super.dispose();
+  }
 
   @override
   Color? get barrierColor => null;

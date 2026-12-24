@@ -9,6 +9,7 @@ import '../../../app/theme/marquee_colors.dart';
 import '../../../app/theme/marquee_text.dart';
 import '../../../app/widgets/media_text.dart';
 import '../../../core/network/api_endpoints.dart';
+import '../../../core/storage/preferences.dart';
 import '../../../data/models/catalog_models.dart';
 import '../../../data/paging/media_sources.dart';
 import '../../../features/search/search_history.dart';
@@ -20,6 +21,7 @@ import '../../theme/tv_text.dart';
 import '../../tv_navigation.dart';
 import '../../widgets/tv_chip.dart';
 import '../../widgets/tv_focus_look.dart';
+import '../../widgets/tv_keyboard.dart';
 import '../../widgets/tv_paged_grid.dart';
 import '../../widgets/tv_row.dart';
 import '../../widgets/tv_shelf.dart';
@@ -29,7 +31,7 @@ import '../../widgets/tv_text_entry.dart';
 const tvSearchDebounce = Duration(milliseconds: 400);
 
 /// Search on TV (docs/TV.md §7.6, the TV Search designs), zones top to
-/// bottom: the search box (0; OK opens the TV's keyboard, R8), the kind
+/// bottom: the search box (0; OK opens the keyboard, R8), the kind
 /// chips (1), then before anything is typed the recent searches (2, each a
 /// row of cells: the search · ✕), Clear all (3) and the genres (4); once
 /// typed, the results (2), updating as you type. There's no People row: the
@@ -100,6 +102,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const _TypingRoom(),
                   TvZone.row(
                     order: 0,
                     keyline: 0,
@@ -109,6 +112,11 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                       label: l10n.searchHint,
                       onChanged: _onChanged,
                       onSubmitted: _remember,
+                      systemKeyboard: ref.watch(
+                        settingsProvider.select(
+                          (s) => s.tvKeyboard == TvKeyboardChoice.system,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -157,6 +165,24 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
       ),
     );
   }
+}
+
+/// While our keyboard is open the tab bar is away (`TvShell`), so the box is
+/// at the top of the screen: this keeps it in the overscan safe area.
+class _TypingRoom extends StatelessWidget {
+  const _TypingRoom();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: tvKeyboardOpen,
+    builder: (context, open, _) => AnimatedContainer(
+      height: open ? TvSpace.safeV - TvFocusStyle.buttonOutset : 0,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : TvFocusStyle.duration,
+      curve: TvFocusStyle.curve,
+    ),
+  );
 }
 
 /// Up to 10 recent searches (zone 2: the search · ✕ on each row), then

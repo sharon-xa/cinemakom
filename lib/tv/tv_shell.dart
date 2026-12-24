@@ -10,6 +10,7 @@ import 'focus/tv_reveal.dart';
 import 'focus/tv_scopes.dart';
 import 'focus/tv_screen.dart';
 import 'theme/tv_space.dart';
+import 'widgets/tv_keyboard.dart';
 import 'widgets/tv_tab_bar.dart';
 
 /// The tab shell (docs/TV.md §2, §6.4): the tab bar above each tab's own
@@ -19,7 +20,8 @@ import 'widgets/tv_tab_bar.dart';
 /// The bar is only on a tab's own screen ([atRoot]; a pushed page has the
 /// whole screen, as in the Genre design), and only while focus is on it or
 /// on the page's first zone: further down it slides away and the page gets
-/// the screen; Up or Back brings it back.
+/// the screen; Up or Back brings it back. It's also away while our keyboard
+/// is open, which leaves the results that much more room.
 ///
 /// Back (R4) here: from a tab's page, to its tab (scrolling the page back to
 /// the top); from the tab bar, to Home; from Home's tab, out of the app.
@@ -41,13 +43,17 @@ class _TvShellState extends ConsumerState<TvShell> {
   void initState() {
     super.initState();
     FocusManager.instance.addListener(_focusChanged);
+    tvKeyboardOpen.addListener(_keyboardChanged);
   }
 
   @override
   void dispose() {
+    tvKeyboardOpen.removeListener(_keyboardChanged);
     FocusManager.instance.removeListener(_focusChanged);
     super.dispose();
   }
+
+  void _keyboardChanged() => setState(() {});
 
   TvNavZone? get _tabs => _group?.children
       .whereType<TvNavZone>()
@@ -112,7 +118,7 @@ class _TvShellState extends ConsumerState<TvShell> {
 
   @override
   Widget build(BuildContext context) {
-    final showBar = widget.atRoot && _barShown;
+    final showBar = widget.atRoot && _barShown && !tvKeyboardOpen.value;
     final still = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
       body: TvScreen(

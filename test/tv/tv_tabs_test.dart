@@ -98,6 +98,7 @@ Future<TvDriver> _openTab(
   int? freeSpace,
   FakeDownloader? downloader,
   FakeFileChecks? fileChecks,
+  bool systemKeyboard = false,
 }) async {
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     SystemChannels.platform,
@@ -118,6 +119,7 @@ Future<TvDriver> _openTab(
     freeSpace: freeSpace,
     store: MemoryPreferenceStore({
       PreferenceKeys.language: arabic ? 'ar' : 'en',
+      if (systemKeyboard) PreferenceKeys.tvKeyboard: 'system',
       if (history.isNotEmpty) PreferenceKeys.searchHistory: jsonEncode(history),
     }),
   );
@@ -153,10 +155,9 @@ void main() {
       expect(tv.focused, isNot(startsWith('not a TV item')));
     });
 
-    testWidgets('typing searches; a result opens and Back comes back to it', (
-      tester,
-    ) async {
-      final tv = await _openTab(tester, 1);
+    testWidgets('the TV keyboard: typing searches; a result opens and Back '
+        'comes back to it', (tester) async {
+      final tv = await _openTab(tester, 1, systemKeyboard: true);
       await tv.ok();
       await tester.enterText(find.byType(TextField), 'eve');
       await tester.pump(const Duration(milliseconds: 500));
