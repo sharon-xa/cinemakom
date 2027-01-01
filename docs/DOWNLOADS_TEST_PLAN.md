@@ -16,6 +16,8 @@
 2. What changed since Windows was last checked (2026-12-10): the poster viewer and its Save, the new Details, Library and Downloads pages, the dialogs, the continue card's menu, the updated packages; and the player's integration tests.
 3. The release: an update from the public v2.0.0 (library schema 4 to 6), the installer, uninstaller and portable zip in Windows Sandbox (the owner turns it on), a truly empty first start, one CI run, the sign-off. The owner's decision (2026-12-12): **released unsigned**, with a short text in English and Arabic on the download page about the SmartScreen warning (still to be written).
 
+*2027-01-01, 3.2.0 on another Windows 11 PC (docs/DESKTOP.md §8.15): the update from 2.0.0 (schema 4 to 7) and 3.1.1, the installer, the uninstaller, an empty first start and the release workflow's run passed, and so did the player's integration tests, `downloads_cdn_test`, and a download paused, closed midway and finished. Left of the lists above: W-12, W-16, W-18, W-20, the portable zip by hand, the sign-off.*
+
 **How to use it**
 - Tick a box only when what it says **must be seen** was seen, with the date and the numbers.
 - A failure: write it under the box with `❌`, fix it, rerun the box and the boxes the fix could change. Never tick around a failure.

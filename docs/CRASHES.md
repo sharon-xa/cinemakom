@@ -1,6 +1,6 @@
 # Crash reports
 
-**Status (2027-01-01):** built and proved on Android phones, tablets, a TV and Linux; the relay and Sentry are online. **3.2.0 is the first release that sends** (the owner, 2027-01-01): `CRASH_REPORTS` in the release workflow has the relay's address. It isn't out yet.
+**Status (2027-01-01):** built and proved on Android phones, tablets, a TV and Linux; the relay and Sentry are online. **3.2.0 is the first release that sends** (the owner, 2027-01-01): `CRASH_REPORTS` in the release workflow has the relay's address. It came out on 2027-01-01. Left: the website's text (written, not pushed), and Windows (C10).
 
 **What's left**, in order. The steps' details are in §6.
 
